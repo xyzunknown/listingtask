@@ -165,6 +165,15 @@ const CHANGE_APPROVALS = {
 // ─── 公告模板库：免责声明 + OSL 介绍 ────────────────────────────────────────
 // 法务更新文案时在「📑 公告模板」里改一次，所有公告自动用新的。
 // DS = OSL Digital Securities = 香港站；Global/印尼站用 OSL 集团那一套。
+// ─── 云端状态：任何一次读写失败都要让用户看见，不能只报在控制台 ──────────────
+// 教训：侧边栏一直写着"已同步至云端"，而 misc_tasks 这张表压根不存在，
+// 每次同步都在失败、只打 console，用户以为有云端兜底，清一次缓存数据就没了。
+let CLOUD_STATE = { ok: true, msg: '', at: null };
+function markCloud(ok, msg) {
+  CLOUD_STATE = { ok, msg: msg || '', at: new Date().toISOString() };
+  try { window.dispatchEvent(new CustomEvent('oslcloud')); } catch (e) {}
+}
+
 const ANN_TPL_LOCAL_KEY = 'ann_templates_v1';
 const ANN_TPL_DEFAULT = {
   HK: {
@@ -199,7 +208,7 @@ async function syncAnnTemplates(v) {
   saveAnnTplLocal(v);
   try {
     const { error } = await db.from('ann_templates').upsert({ id:'main', data: v, updated_at: new Date().toISOString() });
-    if (error) console.error('公告模板保存失败:', error.message);
+    if (error) { console.error('公告模板保存失败:', error.message); markCloud(false, '公告模板保存失败：' + error.message); }
     return !error;
   } catch (e) { console.error('公告模板保存异常', e); return false; }
 }
@@ -665,6 +674,15 @@ function buildChecklist(site, product, tokenType, opts={}) {
       add('exec-85','执行配置','exec','【节点2】测试同步 Test Plan + 协调测试币','测试 / Listing Ops','Zhengfan Wang / Perry Zheng（测试计划）\nYiyang Lu（测试币，cc Yuki Z / Eddie Xin）','生产配置完成后','① 测试团队把 Test Plan 同步给交易运营和钱包运营团队\n② Listing 运营协调测试币资源，直接打到测试人员的对应钱包里——不是给个地址就算完，要确认钱包里收到了',true);
       add('exec-86','执行配置','exec','【节点3】生产验证 + Limit setting 配置完成','测试 / Trade Ops / Wallet Ops','Zhengfan Wang / Perry Zheng（生产验证）\nHetty Li / Dicky Lam / Roxanne Mak / Louis Chan / Ryan Chan / Sophie Qin / Cyrus Leung / Bryan Yu / Sky Ng（Limit setting）','测试计划同步后','① 测试介入生产验证\n② 两个运营团队完成 limit setting 配置',true);
       add('launch-14','正式上线','launch','【节点4】充提验证完成（划转 + 提现验证）','Trade Ops / Wallet Ops','Hetty Li / Dicky Lam / Roxanne Mak / Louis Chan / Ryan Chan / Sophie Qin / Cyrus Leung / Bryan Yu / Sky Ng','生产验证通过后','TradeOps 和 WalletOps 一起完成划转和提现验证，这一步过了才算充提真的通了',true);
+      // ── 一币多链：跨链流动性冷启动（香港站）──────────────────────────
+      // 新链上线后用户要能提币，链上得先有钱。这笔是公司自有资金垫的，走
+      // 跨链流动性基础账号；跟 SG 底仓那条线不是一回事，别混。
+      add('exec-sop40','执行配置','exec','【冷启动1】估算新链冷启动资金数额','Listing Ops','Scarlett Zhang','钱包配置完成后、充提验证之前','估算这条新链要垫多少冷启动资金（例如 USDGO on Ethereum 垫 100,000 USDGO）。\n这笔钱是给用户提币用的——链上没钱，用户提不出来。\n金额填在下面的字段里，后面申请和核对都看这个数',false,'text','冷启动资金数额');
+      add('exec-sop41','执行配置','exec','【冷启动2】向资金运营团队提资金申请','Listing Ops → TradeOps','Scarlett Zhang → Ivan Wong','估好金额后','Listing 运营向资金运营团队（现在是 TradeOps）提出资金申请。\n⚠ 这一步的 Approval 流程还没建起来，目前是人对人提，提完记得跟进，别以为提了就有了',true);
+      add('exec-sop42','执行配置','exec','【冷启动3】TradeOps 走 Approval 申请资金','资金运营 / TradeOps','Ivan Wong','收到申请后','资金运营团队发起 Approval 流程审批，审批通过才有钱',true);
+      add('exec-sop43','执行配置','exec','【冷启动4】资金充入跨链流动性基础账号','TradeOps','Ivan Wong / Hetty Li','审批通过后','TradeOps 获取资金并充入跨链流动性基础账号：\next.crosschain-liquidity@osl.com（user_id 1357284 / uuid 182867c7-7353-4eaf-a0c3-73baf1344991，side=client，管理人 TradeOps @Hetty Li）\n这个账号里的钱是公司自有资金垫的，专门给某币的新链提供基础流动性',true);
+      add('exec-sop44','执行配置','exec','【冷启动5】核对链上余额达到冷启动要求','Listing Ops','Scarlett Zhang / Yiyang Lu','充值后','到链上分布监控工具确认 OnChain Balance 已经到位：\nhttps://ops-hk-prod.osl-nucleus.com/operations/crypto/multi-chain-monitor\n⚠ 监控的红色预警逻辑：链上头寸 < 120% × max(今日提币, 昨日提币, 近 7 天平均提币) 就会标红。\n看到绿的才算达标，别只看充值成功的回执',true);
+      add('launch-sop12','正式上线','launch','交接日常跨链资金调整机制','TradeOps / SG OTC Trader','Ivan Wong（监控）/ Oscar Chan（SG 调仓）','上线后','上线之后这条链就进入日常监控了，确认下面这套机制已经交接清楚：\n① TradeOps 日常监控各链资金分布（Client Custody OnChain Balance），或者收到大额提币时发现某条链钱不够\n② TradeOps 通知 SG OTC Trader 协助调仓，必须说清楚：币种、数额、哪条链补、哪条链减\n③ SG 通过充提操作调整分布，用的是跨链流动性调整账号：\ntradingspot.sg@osl.com（user_id 179441 / uuid 02a206ae-d036-44ef-9816-d02031fd3ffa，side=client，管理人 OTC Trader @Oscar Chan）\n（这个账号的钱是 SG 的，不是公司垫的）\n④ TradeOps 回到监控页核对 OnChain Balance 达标：\nhttps://ops-hk-prod.osl-nucleus.com/operations/crypto/multi-chain-monitor',true);
       add('launch-sop11','正式上线','launch','【节点5】流动性准备，面客 ready','Listing Ops / 交易','Yiyang Lu / Oscar Chan','充提验证完成后、对外之前','运营和交易团队同步完成流动性准备，确认可以面客。这是最后一道，前面都通了但流动性没准备好就不能对外',true);
     } else {
       // ── 其他站点（Global 等）通用流程 ──
@@ -816,13 +834,13 @@ function estimateTime(site, product, tokenType) {
 // ─── Storage helpers ──────────────────────────────────────────────────────────
 async function loadRecordsFromDB() {
   const { data, error } = await db.from('listing_records').select('data');
-  if (error) { console.error('Load error:', error); return []; }
+  if (error) { console.error('Load error:', error); markCloud(false, '上币记录读取失败：' + (error.message||error)); return []; }
   return (data || []).map(row => row.data);
 }
 async function syncRecord(record) {
   const { error } = await db.from('listing_records')
     .upsert({ id: record.id, data: record, updated_at: new Date().toISOString() });
-  if (error) console.error('Sync error:', error);
+  if (error) { console.error('Sync error:', error); markCloud(false, '上币记录保存失败：' + (error.message||error)); } else markCloud(true);
 }
 
 // ─── USDGO 预算计算器：存储 helpers（云端 + 本地兜底）──────────────────────────
@@ -842,7 +860,7 @@ function loadUsdgoLocal() { try { return JSON.parse(localStorage.getItem(USDGO_L
 async function loadUsdgoBudget() {
   try {
     const { data, error } = await db.from('usdgo_budget').select('data').eq('id','main').maybeSingle();
-    if (error) { console.error('Budget load error:', error); return null; }
+    if (error) { console.error('Budget load error:', error); markCloud(false, 'USDGO 预算读取失败：' + (error.message||error)); return null; }
     return data ? data.data : null;
   } catch(e) { console.error('Budget load exception:', e); return null; }
 }
@@ -850,7 +868,7 @@ async function syncUsdgoBudget(state) {
   saveUsdgoLocal(state); // 本地兜底，云端失败也不丢当天录入
   try {
     const { error } = await db.from('usdgo_budget').upsert({ id:'main', data: state, updated_at: new Date().toISOString() });
-    if (error) console.error('Budget sync error:', error);
+    if (error) { console.error('Budget sync error:', error); markCloud(false, 'USDGO 预算保存失败：' + (error.message||error)); }
   } catch(e) { console.error('Budget sync exception:', e); }
 }
 // ─── 任务清单：存储 helpers（云端 + 本地兜底，跟 USDGO 预算同一套模式）──────────
@@ -858,19 +876,89 @@ const TASKS_LOCAL_KEY = 'misc_tasks_v1';
 const TASKS_DEFAULT_STATE = { tasks: [], notes: [] };
 function saveTasksLocal(state) { try { localStorage.setItem(TASKS_LOCAL_KEY, JSON.stringify(state)); } catch(e) {} }
 function loadTasksLocal() { try { return JSON.parse(localStorage.getItem(TASKS_LOCAL_KEY) || 'null'); } catch(e) { return null; } }
-async function loadMiscTasks() {
+// 本地滚动备份：每次读到 / 存下非空数据就留一份快照，最多 10 份。
+// 云端出问题的时候，这是唯一能捞回来的东西。
+const TASKS_BACKUP_KEY = 'misc_tasks_backups_v1';
+function taskCount(st) {
+  return ((st && st.tasks) || []).length + ((st && st.notes) || []).length;
+}
+function loadTasksBackups() {
+  try { return JSON.parse(localStorage.getItem(TASKS_BACKUP_KEY) || '[]'); } catch (e) { return []; }
+}
+function pushTasksBackup(state, why) {
+  if (taskCount(state) === 0) return;            // 空的不留，留了也没用
+  try {
+    const list = loadTasksBackups();
+    const last = list[0];
+    if (last && JSON.stringify(last.state) === JSON.stringify(state)) return;  // 没变就不重复存
+    list.unshift({ ts: new Date().toISOString(), why: why || '', n: taskCount(state), state });
+    localStorage.setItem(TASKS_BACKUP_KEY, JSON.stringify(list.slice(0, 10)));
+  } catch (e) {}
+}
+
+// 扫一遍浏览器本地存储里跟这个工具有关的 key，顺便把能认出来的内容条数算出来。
+// 目的：不用开 F12 也能知道"数据到底还在不在本机"。
+function scanLocalStorage() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      const raw = localStorage.getItem(k) || '';
+      let n = null;
+      try {
+        const v = JSON.parse(raw);
+        if (v && Array.isArray(v.tasks)) n = v.tasks.length + ' 条任务 / ' + ((v.notes || []).length) + ' 条速记';
+        else if (Array.isArray(v)) n = v.length + ' 项';
+      } catch (e) {}
+      out.push({ key: k, size: raw.length, desc: n });
+    }
+  } catch (e) { return [{ key: '（读不到本地存储）', size: 0, desc: String(e.message || e) }]; }
+  return out.sort((a, b) => b.size - a.size);
+}
+function downloadJSON(filename, obj) {
+  try {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  } catch (e) { return false; }
+}
+
+// 读失败和"读到了但是空的"是两回事，必须分开——以前都返回 null，
+// 结果云端连不上时界面显示空列表，一动就把空的写回云端，真数据就没了。
+async function loadMiscTasksEx() {
   try {
     const { data, error } = await db.from('misc_tasks').select('data').eq('id','main').maybeSingle();
-    if (error) { console.error('Tasks load error:', error); return null; }
-    return data ? data.data : null;
-  } catch(e) { console.error('Tasks load exception:', e); return null; }
+    if (error) { console.error('Tasks load error:', error); markCloud(false, '任务清单读取失败：' + (error.message||error)); return { ok:false, data:null, err: error.message || String(error) }; }
+    markCloud(true);
+    return { ok:true, data: data ? data.data : null };
+  } catch(e) {
+    console.error('Tasks load exception:', e);
+    markCloud(false, '任务清单读取失败：' + String(e && e.message || e));
+    return { ok:false, data:null, err: String(e && e.message || e) };
+  }
 }
-async function syncMiscTasks(state) {
+async function loadMiscTasks() { const r = await loadMiscTasksEx(); return r.ok ? r.data : null; }
+
+// allowEmpty=false（默认）时，空状态只存本地，绝不写云端
+async function syncMiscTasks(state, opts) {
+  const o = opts || {};
   saveTasksLocal(state);
+  pushTasksBackup(state, '保存');
+  if (taskCount(state) === 0 && !o.allowEmpty) {
+    console.warn('任务清单是空的，已跳过云端写入（避免覆盖云端数据）');
+    return { ok:false, skipped:true };
+  }
+  if (o.cloudDown) return { ok:false, skipped:true };   // 云端读失败时不往上写
   try {
     const { error } = await db.from('misc_tasks').upsert({ id:'main', data: state, updated_at: new Date().toISOString() });
-    if (error) console.error('Tasks sync error:', error);
-  } catch(e) { console.error('Tasks sync exception:', e); }
+    if (error) { console.error('Tasks sync error:', error); markCloud(false, '任务清单保存失败：' + (error.message||error)); return { ok:false, err: error.message }; }
+    markCloud(true);
+    return { ok:true };
+  } catch(e) { console.error('Tasks sync exception:', e); markCloud(false, '任务清单保存失败：' + String(e && e.message || e)); return { ok:false, err:String(e) }; }
 }
 // 本周（周一~周日）的日期区间字符串，用来判断"本周新增"
 function thisWeekRange() {
@@ -5512,6 +5600,24 @@ function ParamNav({ page, onPage }) {
   );
 }
 
+function CloudStatusFooter() {
+  const [st, setSt] = useState(CLOUD_STATE);
+  useEffect(() => {
+    const h = () => setSt({ ...CLOUD_STATE });
+    window.addEventListener('oslcloud', h);
+    return () => window.removeEventListener('oslcloud', h);
+  }, []);
+  const ok = st.ok;
+  return (
+    <div title={ok ? '最近一次云端读写是成功的' : st.msg}
+      style={{padding:'10px 14px', borderTop:'2px solid #2D2D2D', fontSize:11,
+        color:'#2D2D2D', background: ok ? 'transparent' : '#F7C8D4', cursor: ok ? 'default' : 'help'}}>
+      {ok ? '已同步至云端' : '⚠ 云端同步异常'}
+      {!ok && <div style={{fontSize:10, marginTop:2, lineHeight:1.5}}>{String(st.msg).slice(0, 90)}</div>}
+    </div>
+  );
+}
+
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 function Sidebar({ page, onPage, records }) {
   const counts = { HK:0, Global:0, ID:0 };
@@ -5561,9 +5667,7 @@ function Sidebar({ page, onPage, records }) {
         <NavItem id="ann_templates" icon="📑" label="公告模板" />
       </div>
       {/* Footer */}
-      <div style={{padding:'10px 14px', borderTop:'2px solid #2D2D2D', fontSize:11, color:'#2D2D2D'}}>
-        已同步至云端
-      </div>
+      <CloudStatusFooter />
     </div>
   );
 }
@@ -7056,6 +7160,10 @@ function ParamSheetView({ records, onUpdate, addToast, navSite, navGroup }) {
 function TaskBoardView({ addToast }) {
   const [state, setState] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [cloudDown, setCloudDown] = useState(null);         // 云端读失败的原因
+  const [cloudEmptyWarn, setCloudEmptyWarn] = useState(null); // 云端空但本地有
+  const [showBackups, setShowBackups] = useState(false);
+  const [showScan, setShowScan] = useState(false);
   const [tab, setTab] = useState('board'); // 'board' | 'notes'
   const [quickAddText, setQuickAddText] = useState('');
   const [filterSite, setFilterSite] = useState('all');
@@ -7078,21 +7186,39 @@ function TaskBoardView({ addToast }) {
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [noteDraft, setNoteDraft] = useState({ title:'', text:'', link:'' });
 
-  useEffect(() => {
-    (async () => {
-      const cloud = await loadMiscTasks();
-      const local = loadTasksLocal();
-      const st = { ...TASKS_DEFAULT_STATE, ...(cloud || local || {}) };
-      setState(st);
-      setLoading(false);
-    })();
-  }, []);
+  useEffect(() => { reloadTasks(); }, []);
+
+  async function reloadTasks() {
+    setLoading(true);
+    const r = await loadMiscTasksEx();
+    const local = loadTasksLocal();
+    if (!r.ok) {
+      // 云端没读到：用本地的顶着，并且锁住云端写入，免得把云端覆盖成空的
+      setCloudDown(r.err || '读取失败');
+      setState({ ...TASKS_DEFAULT_STATE, ...(local || {}) });
+    } else {
+      setCloudDown(null);
+      const cloudN = taskCount(r.data), localN = taskCount(local);
+      // 云端是空的但本地还有东西 → 先用本地的，并提示，别让她以为数据没了
+      const use = (cloudN === 0 && localN > 0) ? local : (r.data || local || {});
+      if (cloudN === 0 && localN > 0) setCloudEmptyWarn(localN);
+      else setCloudEmptyWarn(null);
+      pushTasksBackup(use, '载入');
+      setState({ ...TASKS_DEFAULT_STATE, ...use });
+    }
+    setLoading(false);
+  }
 
   if (loading || !state) {
     return <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',color:'#6B6B6B',fontSize:14}}>加载中...</div>;
   }
 
-  const persist = (newState) => { setState(newState); syncMiscTasks(newState); };
+  const persist = (newState) => {
+    setState(newState);
+    syncMiscTasks(newState, { cloudDown: !!cloudDown }).then(r => {
+      if (r && r.skipped && cloudDown) addToast && addToast('⚠ 云端没连上，这次改动只存在本机');
+    });
+  };
   const todayStr = toLocalDateStr(new Date());
   const weekRange = thisWeekRange();
   const in7Days = (() => { const d=new Date(); d.setDate(d.getDate()+7); return toLocalDateStr(d); })();
@@ -7203,6 +7329,104 @@ function TaskBoardView({ addToast }) {
         <div style={{fontFamily:"'Fredoka One','ZCOOL XiaoWei',cursive", fontSize:18, fontWeight:700, color:'#2D2D2D', marginBottom:4}}>🗂 任务清单</div>
         <div style={{fontSize:13, color:'#6B6B6B', marginBottom:12}}>零散任务统一记录，按状态跟进；参考资料单独放"速记"区，不跟任务混在一起</div>
 
+        {cloudDown && (
+          <div style={{background:'#F7C8D4', border:'3px solid #2D2D2D', borderRadius:16, padding:'10px 14px', marginBottom:12, boxShadow:'4px 4px 0 #2D2D2D'}}>
+            <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D', marginBottom:4}}>⚠ 云端没读到任务数据，现在显示的是本机的副本</div>
+            <div style={{fontSize:12, color:'#2D2D2D', lineHeight:1.7}}>
+              为了不把云端的数据覆盖掉，云端写入已经锁住——你现在改的东西只存在这台电脑上。<br/>
+              多半是 Supabase 休眠了（免费版放着不用会暂停），去 Supabase 后台把项目唤醒，再点下面的「重新连接」。<br/>
+              <span style={{color:'#6B6B6B'}}>错误信息：{String(cloudDown)}</span>
+            </div>
+            <div style={{display:'flex', gap:8, marginTop:8}}>
+              <button className="btn" onClick={reloadTasks} style={{background:'#A8E6CF', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>↻ 重新连接</button>
+              <button className="btn" onClick={()=>setShowBackups(v=>!v)} style={{background:'#FFFFFF', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>🗄 本机备份（{loadTasksBackups().length}）</button>
+            </div>
+          </div>
+        )}
+
+        {cloudEmptyWarn && (
+          <div style={{background:'#FDE68A', border:'3px solid #2D2D2D', borderRadius:16, padding:'10px 14px', marginBottom:12, boxShadow:'4px 4px 0 #2D2D2D'}}>
+            <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D'}}>⚠ 云端那份是空的，本机还有 {cloudEmptyWarn} 条，现在显示的是本机这份</div>
+            <div style={{fontSize:12, color:'#2D2D2D', marginTop:4, lineHeight:1.7}}>
+              确认内容没问题之后，随便改一条（或者加一条再删掉）就会把这份传回云端。
+            </div>
+          </div>
+        )}
+
+        {showBackups && (
+          <div style={{background:'white', border:'3px solid #2D2D2D', borderRadius:16, padding:'10px 14px', marginBottom:12, boxShadow:'4px 4px 0 #2D2D2D'}}>
+            <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:10}}>
+              <button className="btn" onClick={()=>{
+                const ok = downloadJSON('任务清单备份_' + toLocalDateStr(new Date()) + '.json',
+                  { exportedAt: new Date().toISOString(), state, backups: loadTasksBackups() });
+                addToast && addToast(ok ? '✅ 已导出成文件，存到你自己的文件夹里' : '❌ 导出失败');
+              }} style={{background:'#A8E6CF', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>⬇ 导出成文件</button>
+
+              <label style={{background:'#A8D8F0', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>
+                ⬆ 从文件导入
+                <input type="file" accept="application/json,.json" style={{display:'none'}} onChange={e=>{
+                  const f = e.target.files && e.target.files[0];
+                  if (!f) return;
+                  const rd = new FileReader();
+                  rd.onload = () => {
+                    try {
+                      const j = JSON.parse(String(rd.result));
+                      const st = j && j.state ? j.state : j;
+                      if (!st || !Array.isArray(st.tasks)) { addToast && addToast('❌ 这个文件里没有任务数据'); return; }
+                      if (!window.confirm('导入 ' + st.tasks.length + ' 条任务，覆盖当前内容？当前内容会先自动备份。')) return;
+                      pushTasksBackup(state, '导入前');
+                      const next = { ...TASKS_DEFAULT_STATE, ...st };
+                      setState(next);
+                      syncMiscTasks(next, { cloudDown: !!cloudDown });
+                      addToast && addToast('✅ 已导入 ' + st.tasks.length + ' 条任务');
+                    } catch (err) { addToast && addToast('❌ 文件读不了：' + String(err.message || err)); }
+                  };
+                  rd.readAsText(f);
+                  e.target.value = '';
+                }}/>
+              </label>
+
+              <button className="btn" onClick={()=>setShowScan(v=>!v)} style={{background:'#FFFFFF', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>🔍 本机存储体检</button>
+            </div>
+
+            {showScan && (
+              <div style={{background:'#F5F0E6', border:'2px solid #2D2D2D', borderRadius:12, padding:'8px 10px', marginBottom:10}}>
+                <div style={{fontSize:12, fontWeight:700, marginBottom:4}}>这个浏览器里存着的东西（不用开 F12）</div>
+                <div style={{fontSize:11, color:'#6B6B6B', marginBottom:6}}>
+                  找 <code>misc_tasks_v1</code>（任务清单本体）和 <code>misc_tasks_backups_v1</code>（自动快照）。
+                  这两个都没有，说明数据不在这个浏览器里——换个浏览器或换个打开方式再看看。
+                </div>
+                {scanLocalStorage().map(it => (
+                  <div key={it.key} style={{display:'flex', gap:8, fontSize:11, padding:'2px 0', borderBottom:'1px solid #E8E0D0'}}>
+                    <code style={{flex:'0 0 240px', color:'#2D2D2D'}}>{it.key}</code>
+                    <span style={{flex:'0 0 90px', color:'#6B6B6B'}}>{(it.size/1024).toFixed(1)} KB</span>
+                    <span style={{color:'#2D2D2D'}}>{it.desc || ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D', marginBottom:6}}>本机备份（最近 10 份，存在这台电脑的浏览器里）</div>
+            {loadTasksBackups().length === 0
+              ? <div style={{fontSize:12, color:'#6B6B6B'}}>这台电脑上还没有备份。备份是在成功载入或保存非空数据时自动留的。</div>
+              : loadTasksBackups().map((b,i)=>(
+                <div key={i} style={{display:'flex', alignItems:'center', gap:10, padding:'5px 0', borderBottom:'2px solid #F5F0E6'}}>
+                  <span style={{fontSize:12, color:'#2D2D2D', fontWeight:600}}>{new Date(b.ts).toLocaleString('zh-CN')}</span>
+                  <span style={{fontSize:11, color:'#6B6B6B'}}>{b.why} · {b.n} 条</span>
+                  <div style={{flex:1}}/>
+                  <button className="btn" onClick={()=>{
+                    if (!window.confirm('用这份备份覆盖当前内容？当前内容会先自动备份一次。')) return;
+                    pushTasksBackup(state, '恢复前');
+                    const st = { ...TASKS_DEFAULT_STATE, ...(b.state || {}) };
+                    setState(st);
+                    syncMiscTasks(st, { cloudDown: !!cloudDown });
+                    addToast && addToast('✅ 已恢复到 ' + new Date(b.ts).toLocaleString('zh-CN') + ' 那一份');
+                  }} style={{background:'#A8D8F0', color:'#2D2D2D', border:'2px solid #2D2D2D', borderRadius:50, padding:'2px 12px', fontSize:11, fontWeight:700, cursor:'pointer'}}>恢复这份</button>
+                </div>
+              ))}
+          </div>
+        )}
+
         <div style={{display:'flex', gap:8, marginBottom:12}}>
           <button onClick={()=>setTab('board')} style={{fontSize:13, fontWeight:tab==='board'?700:400, padding:'6px 14px', borderRadius:16, cursor:'pointer',
             border:'2px solid #2D2D2D', background:tab==='board'?'#FDE68A':'white', color:'#2D2D2D'}}>📋 任务看板</button>
@@ -7210,6 +7434,10 @@ function TaskBoardView({ addToast }) {
             border:'3px solid #2D2D2D', background:tab==='weekly'?'#FDE68A':'white', color:'#2D2D2D', boxShadow:'3px 3px 0 #2D2D2D'}}>📅 本周小结</button>
           <button onClick={()=>setTab('notes')} style={{fontSize:13, fontWeight:tab==='notes'?700:400, padding:'6px 14px', borderRadius:16, cursor:'pointer',
             border:'2px solid #2D2D2D', background:tab==='notes'?'#FDE68A':'white', color:'#2D2D2D'}}>📎 速记/参考资料</button>
+          <div style={{flex:1}}/>
+          <button onClick={()=>setShowBackups(v=>!v)} title="任务数据的本机快照，最多留 10 份"
+            style={{fontSize:12, padding:'6px 12px', borderRadius:16, cursor:'pointer',
+            border:'2px solid #2D2D2D', background: showBackups?'#FDE68A':'white', color:'#2D2D2D'}}>🗄 备份 {loadTasksBackups().length}</button>
         </div>
 
         {tab==='board' && (
