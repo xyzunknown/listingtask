@@ -197,6 +197,7 @@ function annTpl(siteGroup, lang, field) {
 }
 function saveAnnTplLocal(v) { try { localStorage.setItem(ANN_TPL_LOCAL_KEY, JSON.stringify(v)); } catch (e) {} }
 function loadAnnTplLocal() { try { return JSON.parse(localStorage.getItem(ANN_TPL_LOCAL_KEY) || 'null'); } catch (e) { return null; } }
+let ANN_TPL_CLOUD_DOWN = false;
 async function loadAnnTemplates() {
   try {
     const { data, error } = await db.from('ann_templates').select('data').eq('id','main').maybeSingle();
@@ -496,9 +497,9 @@ function buildChecklist(site, product, tokenType, opts={}) {
 
   // BD (skip for Maintenance — no commercial evaluation needed)
   if (product!=='Maintenance') {
-    add('bd-01','业务评估','bd','商业评估（内部评审会）','BD / 研究院','Shirley Kwok / Scarlett Zhang','3–5天','按资产筛选评估框架评分，通过Listing内部评审会 + Lark上币评估流程决定');
-    add('bd-02','业务评估','bd','签署 NDA','BD','Shirley Kwok','1天','必须在讨论任何实质性商业细节前完成。禁止项目方提前对外披露任何信息',true);
-    add('bd-03','业务评估','bd','商务谈判：确定费用/MM/活动，签署 Listing Agreement','BD / 活动','Shirley Kwok / Freya Yu','按需','非标准合同条款必须法务专项审核。活动形式需提前获得合规确认');
+    add('bd-01','业务评估','bd','商业评估（内部评审会）','BD / 研究院','Scarlett Zhang','3–5天','按资产筛选评估框架评分，通过Listing内部评审会 + Lark上币评估流程决定');
+    add('bd-02','业务评估','bd','签署 NDA','BD','Scarlett Zhang','1天','必须在讨论任何实质性商业细节前完成。禁止项目方提前对外披露任何信息',true);
+    add('bd-03','业务评估','bd','商务谈判：确定费用/MM/活动，签署 Listing Agreement','BD / 活动','Scarlett Zhang / Freya Yu','按需','非标准合同条款必须法务专项审核。活动形式需提前获得合规确认');
   }
 
   // COMPLIANCE (skip for Maintenance)
@@ -509,7 +510,7 @@ function buildChecklist(site, product, tokenType, opts={}) {
     add('compliance-04','合规/VAAP','compliance','VAAP会议：提交材料 → 投票 → 存档','Listing Ops','Freya Yu','按VAAP排期','通过VAAP上会申请系统提交。会议中需做冲突声明。会后整理会议纪要+投票记录存档。\n内容清晰即可推进下一步，无需等全部审批通过',true);
     if (site==='HK') {
       add('compliance-05','合规/VAAP','compliance','（HK专属）SFC 上报通知','合规','Henry Tsang / Sophie Ma','上线前完成','必须在上线前发送，向Sophie Ma确认已经发送',true);
-      add('compliance-06','合规/VAAP','compliance','（HK专属）准备产品披露内容，测试前由 Scarlett Zhang 发布','合规','Scarlett Zhang','VAAP期间准备，测试前发布','过VAAP时内容已准备好，Scarlett Zhang 在测试开始前确认发布即可。\n⚠ 测试前必须先发布，不能等到正式上线后才提。\n发布页面：https://trade-hk.osl.com/pages/productDisclosure\n（页面技术更新：Rebeca Zhang 给 Jim Ball 提 K-02 单）',true);
+      add('compliance-06','合规/VAAP','compliance','（HK专属）准备产品披露内容，测试前由 Scarlett Zhang 发布','合规','Scarlett Zhang','VAAP期间准备，测试前发布','过VAAP时内容已准备好，Scarlett Zhang 在测试开始前确认发布即可。\n⚠ 测试前必须先发布，不能等到正式上线后才提。\n发布页面：https://trade-hk.osl.com/pages/productDisclosure\n（页面技术更新：Eyang 给 Jim Ball 提 K-02 单）',true);
       add('compliance-07','合规/VAAP','compliance','（HK零售专属）Indices 合资格指数核查','研究院','Scarlett Zhang','月度维护','HK零售资产需确认被至少2家独立指数提供商收录，其中1家需有传统证券市场指数发布经验');
 
       // ── 合规审批闸门（5人并行会签，每人主动签字）──
@@ -521,14 +522,19 @@ function buildChecklist(site, product, tokenType, opts={}) {
   }
 
   // EXECUTION — HK Orderbook
+  // 香港站所有上币都要做 MDS 配置（不分产品类型）
+  if (site==='HK' && product!=='Maintenance') {
+    add('exec-sop50','执行配置','exec','MDS 配置（香港站所有上币都要做）','Listing Ops','Eyang','待确认','在 LMS 后台做 MDS 配置：\nhttps://lms.osl.ltd/login\n路径：MDS Management → Manual Trade & Provider Configs\n⚠ 香港站不管上什么（Orderbook / RFQ / OTC / 仅上链），这一步都要做。\n具体配什么、谁来配、卡在流程的哪个节点，待 Eyang 补充',true);
+  }
+
   if (product==='Orderbook' && site==='HK') {
     add('exec-01','执行配置','exec','提前通知 TechOps 上币币种及时间','Listing Ops','Freya Yu → Jim Ball','提前1周以上','提前通知@Jim Ball确认排期。这是HK Orderbook最主要的耗时来源（2-3周），越早越好',true);
     add('exec-02','执行配置','exec','做市商沟通 + 流动性确认','流动性','George Qiao','上线前≥2周','确认做市商、锁定币对/时间/深度要求。首次接入新MM需先onboarding（约1周）');
     add('exec-03','执行配置','exec','填写币对参数，与风控核对','Listing Ops','Jian Pan / Leo Cheng / Anduin Lothar','上线前 2-3 天','参考竞品，与风控沟通确定基础参数，填写HK spot trading pairs parameters表格并在群里通知');
-    add('exec-04','执行配置','exec','提交 K-01 审批','Listing Ops','Rebeca Zhang','半天','审批人：Ryan Ren / George Qiao / Eugene Cheung / Jason Liu / Jim Ball\n提出后内容清晰即可推进，不必等全部人通过',true);
+    add('exec-04','执行配置','exec','提交 K-01 审批','Listing Ops','Eyang','半天','审批人：Ryan Ren / George Qiao / Eugene Cheung / Jason Liu / Jim Ball\n提出后内容清晰即可推进，不必等全部人通过',true);
     add('exec-05','执行配置','exec','TechOps 后台 MG 配置（分两阶段发布）','TechOps','Jim Ball','2–3周（主要瓶颈）','阶段①：先开放给MM+内部测试\n阶段②：再开放给公众\n包含E2E测试、流量测试',true);
     add('exec-06','执行配置','exec','准备 Token 图标 icon','R&D','Ning Lao（App端：Darcy Zhu）','≥3天（icon到位后）','App端需手动通知@Darcy Zhu更新。请尽早提供SVG+PNG格式');
-    add('exec-07','执行配置','exec','上币参数配置（Coinhub / 币种信息表）','Listing Ops','Rebeca Zhang','半天','ERC-20：在Coinhub填写（需VAAP批准+风险参数+财务Netsuite账号）\n其他链：发信息表给@Huaxi Li\n风险参数：@Tom Ma / @Prakash\n财务账号：@Ringo Lo');
+    add('exec-07','执行配置','exec','上币参数配置（Coinhub / 币种信息表）','Listing Ops','Eyang','半天','ERC-20：在Coinhub填写（需VAAP批准+风险参数+财务Netsuite账号）\n其他链：发信息表给@Huaxi Li\n风险参数：@Tom Ma / @Prakash\n财务账号：@Ringo Lo');
     add('exec-08','执行配置','exec','钱包配置','钱包','Huaxi Li','约2天','提交任务后管理产研配置，含线下部署');
     add('exec-09','执行配置','exec','Apollo 前端配置（新增表+移动端）','现货技术','Lucas Mak','2小时（审批后）','提交生成新表申请单，创建币对数据库表\napollo socket-service kline.support.symbols添加新币种\napollo user-service trade_pairs添加币对\n⚠ Apollo数据必须与MG后台配置完全一致');
     add('exec-10','执行配置','exec','（HK专属）Prakash Konagi 后台配置','TechOps','Jim Ball / Prakash Konagi','视排期','Prakash Konagi 负责后台 set-up 配置。配置完成后进入白名单 + Puhui 做市商测试阶段',true);
@@ -536,14 +542,14 @@ function buildChecklist(site, product, tokenType, opts={}) {
     add('exec-12','执行配置','exec','充提测试 + 验证','出入金','Philip Ho / Tolkki Xu','2天','KYT配置 → 充值测试 → 提现测试');
     add('exec-13','执行配置','exec','更新网站交易对页面','Listing Ops','通知 Aaron Du','上线前1天','https://trade-hk.osl.com/pages/trading-pairs/professional-investors-and-corporates');
     add('exec-14','执行配置','exec','通知 Omnibus','Listing Ops','Kevin Law','上线前','通知Omnibus负责人，让broker支持新币对。所有产品都需要这一步');
-    add('launch-01','正式上线','launch','开启充值 / 交易开关','Listing Ops','Rebeca Zhang（Coinhub操作）','上线当天','在Coinhub打开充值、交易开关',true);
+    add('launch-01','正式上线','launch','开启充值 / 交易开关','Listing Ops','Eyang（Coinhub操作）','上线当天','在Coinhub打开充值、交易开关',true);
     add('launch-02','正式上线','launch','Marketing 宣发','Marketing','Freya Yu 协调','上线同步','提供 Token Launch Info Sheet。渠道：公告/社媒/EDM/App Push/Banner');
   }
 
   // EXECUTION — HK RFQ
   if (product==='RFQ' && site==='HK') {
-    add('exec-15','执行配置','exec','发起 Lark 上币审批流','Listing Ops','Freya Yu / Rebeca Zhang','发起时','附上：资产名称、站点(HK)、产品(RFQ)、预期上线时间、预期币对。转发到上币核心排期群');
-    add('exec-16','执行配置','exec','在 INS 支持群发起 Requirement','Listing Ops','Rebeca Zhang / Freya Yu / Eyang','审批通过后尽早发','在【香港&SG站上币INS支持 / HK&SG Site Supports INS Listings】群里发起需求，@Jim Ball @Prakash Konagi，告知他们开始配置。\n\n话术参考：\nHi Jim & Prakash, we are launching [XXX/USD] RFQ on HK site. Could you please start the INS configuration? Expected launch date: [日期]. Thanks!',true);
+    add('exec-15','执行配置','exec','发起 Lark 上币审批流','Listing Ops','Freya Yu / Eyang','发起时','附上：资产名称、站点(HK)、产品(RFQ)、预期上线时间、预期币对。转发到上币核心排期群');
+    add('exec-16','执行配置','exec','在 INS 支持群发起 Requirement','Listing Ops','Eyang / Freya Yu / Eyang','审批通过后尽早发','在【香港&SG站上币INS支持 / HK&SG Site Supports INS Listings】群里发起需求，@Jim Ball @Prakash Konagi，告知他们开始配置。\n\n话术参考：\nHi Jim & Prakash, we are launching [XXX/USD] RFQ on HK site. Could you please start the INS configuration? Expected launch date: [日期]. Thanks!',true);
     add('exec-17','执行配置','exec','流动性审核（审批节点1）','HK Trader','Andre Ki','1天','评估LP支持、底仓是否可借。可支持→写出LP名称+额度；不可支持→写清楚卡点并@Freya Yu',true);
     add('exec-18','执行配置','exec','钱包排期（审批节点2）','钱包','Huaxi Li','1天','确认钱包配置排期');
     add('exec-19','执行配置','exec','交易对排期（审批节点3）','产品','Irene Li / Harry Tian / Ziyao Xu','1天','RFQ由Irene Li + Harry Tian + Ziyao Xu均Approve后完成');
@@ -553,13 +559,13 @@ function buildChecklist(site, product, tokenType, opts={}) {
     add('exec-23','执行配置','exec','RFQ 交易对配置 + 测试','产品','Irene Li','1天','验证完成后确保交易对状态为"closed"，不对用户展示，等正式上线再开关');
     add('exec-24','执行配置','exec','（HK专属）交易对页面配置','产品','Irene Li','半天','提交 [HK] Trading Pair Page Update - PI 需求');
     add('exec-25','执行配置','exec','通知 Omnibus','Listing Ops','Kevin Law','上线前','通知Omnibus负责人，让broker支持新币对');
-    add('launch-03','正式上线','launch','开启充提全量开关 + RFQ 开关','Listing Ops / 产品','Rebeca Zhang（充提） / Irene Li（RFQ手动打开）','上线当天','两个开关都要打开才算完成',true);
+    add('launch-03','正式上线','launch','开启充提全量开关 + RFQ 开关','Listing Ops / 产品','Eyang（充提） / Irene Li（RFQ手动打开）','上线当天','两个开关都要打开才算完成',true);
     add('launch-04','正式上线','launch','Marketing 宣发','Marketing','Freya Yu 协调','上线同步','提供 Token Launch Info Sheet');
   }
 
   // EXECUTION — HK OTC
   if (product==='OTC' && site==='HK') {
-    add('exec-26','执行配置','exec','发起 Lark 上币审批流','Listing Ops','Freya Yu / Rebeca Zhang','发起时','附上：资产名称、站点(HK)、产品(OTC)、预期上线时间、预期币对');
+    add('exec-26','执行配置','exec','发起 Lark 上币审批流','Listing Ops','Freya Yu / Eyang','发起时','附上：资产名称、站点(HK)、产品(OTC)、预期上线时间、预期币对');
     add('exec-27','执行配置','exec','流动性审核（审批节点1）','HK Trader','Andre Ki','1天','OTC流动性评估（OTC无需Trade Ops底仓配资）');
     add('exec-28','执行配置','exec','钱包排期（审批节点2）','钱包','Huaxi Li','1天','确认钱包配置排期。注：OTC需同步配置SG站');
     add('exec-29','执行配置','exec','交易对排期（审批节点3）','产品','Irene Li','1天','OTC由Irene Li排期并Approve');
@@ -573,12 +579,12 @@ function buildChecklist(site, product, tokenType, opts={}) {
 
   // EXECUTION — Global RFQ/OTC
   if (site==='Global' && (product==='RFQ'||product==='OTC')) {
-    add('exec-34','执行配置','exec','发起 Lark 上币审批流 + 提供配置表','Listing Ops','Freya Yu / Rebeca Zhang','发起时','附上 Global站上币上链配置表。同步转发到上币核心排期群');
-    add('exec-35','执行配置','exec','准备上币参数（填写配置表）','Listing Ops','Rebeca Zhang','半天','填写 Global站上币上链配置表（币种参数共享文档）');
-    add('exec-36','执行配置','exec','币种信息参数配置（国际站财务后台）','Listing Ops','Rebeca Zhang','半天','URL: https://web-admin-finance-prod.glb.osl-nucleus.com/\n包含：KYT配置（Betty Nie）+ 风控配置（Michael Xu）');
+    add('exec-34','执行配置','exec','发起 Lark 上币审批流 + 提供配置表','Listing Ops','Freya Yu / Eyang','发起时','附上 Global站上币上链配置表。同步转发到上币核心排期群');
+    add('exec-35','执行配置','exec','准备上币参数（填写配置表）','Listing Ops','Eyang','半天','填写 Global站上币上链配置表（币种参数共享文档）');
+    add('exec-36','执行配置','exec','币种信息参数配置（国际站财务后台）','Listing Ops','Eyang','半天','URL: https://web-admin-finance-prod.glb.osl-nucleus.com/\n包含：KYT配置（Betty Nie）+ 风控配置（Michael Xu）');
     add('exec-37','执行配置','exec','钱包 + 安全配置','钱包/安全','Huaxi Li / Richard Yang','1–2天','Fireblocks安全权限配置：@Richard Yang');
-    add('exec-38','执行配置','exec','币种启用（灰度状态）','Listing Ops','Rebeca Zhang','半天','钱包完成后，在币种配置中"启用"币种，发布apollo。默认灰度状态，仅白名单可见');
-    add('exec-39','执行配置','exec','配置灰度白名单','Listing Ops','Rebeca Zhang / Freya Yu','半天','在灰度中添加：钱包验证组 + 交易验证组的白名单');
+    add('exec-38','执行配置','exec','币种启用（灰度状态）','Listing Ops','Eyang','半天','钱包完成后，在币种配置中"启用"币种，发布apollo。默认灰度状态，仅白名单可见');
+    add('exec-39','执行配置','exec','配置灰度白名单','Listing Ops','Eyang / Freya Yu','半天','在灰度中添加：钱包验证组 + 交易验证组的白名单');
     if (product==='RFQ') {
       add('exec-40','执行配置','exec','提交 Lark 执行审批：RFQ/OTC上币执行审批','Listing Ops','Eyang / Freya Yu / Yaode Zhang','配置前','在 Lark 发起【RFQ/OTC上币执行审批】审批流，审批通过后方可进行后续配置步骤。\n① 进入 Lark 审批中心，选择「RFQ/OTC上币执行审批」\n② 填写币种、交易对、预期上线时间等信息\n③ 提交后等待审批通过\n④ 截图留存后推进下一步',true);
       add('exec-41','执行配置','exec','Ziyao Xu 配置流动性','Global Trader / 流动性','Ziyao Xu','1天','由 Ziyao Xu 负责配置 RFQ 流动性参数。配置完成后通知 Listing Ops 确认',true);
@@ -598,38 +604,38 @@ function buildChecklist(site, product, tokenType, opts={}) {
     add('exec-51','执行配置','exec','充提验证 + RFQ/OTC配置测试','Listing Ops监督 / 产品','Huaxi Li / Irene Li','1天','充值验证→底仓充值→配置&验证。RFQ验证完确保交易对为"closed"状态');
     add('exec-52','执行配置','exec','行情页 / 币种资料配置（如适用）','产品','Irene Li','半天','RFQ行情页：https://www.osl.com/en/markets');
     add('exec-53','执行配置','exec','确定上线时间，通知相关人员','Listing Ops','Freya Yu → Aaron Du / Irene Li','上线前1天','');
-    add('launch-07','正式上线','launch','充提全量开关 + RFQ/OTC开关','Listing Ops / 产品','Rebeca Zhang（充提） / Irene Li（RFQ/OTC手动打开）','上线当天','',true);
+    add('launch-07','正式上线','launch','充提全量开关 + RFQ/OTC开关','Listing Ops / 产品','Eyang（充提） / Irene Li（RFQ/OTC手动打开）','上线当天','',true);
     add('launch-08','正式上线','launch','Marketing 宣发','Marketing','Freya Yu 协调','上线同步','提供 Token Launch Info Sheet');
   }
 
   // EXECUTION — Global Orderbook
   if (site==='Global' && product==='Orderbook') {
     add('exec-54','执行配置','exec','前置确认 LP / MM 支持','流动性/产品','Leo Cheng / Irene Li','提前确认','确认MM/LP支持及可支持的交易额度');
-    add('exec-55','执行配置','exec','填写交易对参数，与风控核对','Listing Ops','Rebeca Zhang ↔ Work Wang','1天','填写 Global现货上线币对及基础参数 表格');
+    add('exec-55','执行配置','exec','填写交易对参数，与风控核对','Listing Ops','Eyang ↔ Work Wang','1天','填写 Global现货上线币对及基础参数 表格');
     add('exec-56','执行配置','exec','通知 MM 准备','流动性','Freya Yu → Leo Cheng','上线前≥1周','');
-    add('exec-57','执行配置','exec','币种信息配置 + 钱包配置','Listing Ops / 钱包','Rebeca Zhang / Huaxi Li','1–2天','参照Global RFQ/OTC的参数配置流程');
+    add('exec-57','执行配置','exec','币种信息配置 + 钱包配置','Listing Ops / 钱包','Eyang / Huaxi Li','1–2天','参照Global RFQ/OTC的参数配置流程');
     add('exec-58','执行配置','exec','Spot 交易对准备（Apollo配置）','产品/研发','Aaron Du → Max Liu / Yellow Jiang','按排期','通知@Aaron Du，他同步到研发进行Apollo配置');
     add('exec-59','执行配置','exec','充提验证','Listing Ops','Huaxi Li','1天','');
-    add('launch-09','正式上线','launch','充提全量开关打开 + 宣发','Listing Ops / Marketing','Rebeca Zhang / Freya Yu','上线当天','',true);
+    add('launch-09','正式上线','launch','充提全量开关打开 + 宣发','Listing Ops / Marketing','Eyang / Freya Yu','上线当天','',true);
   }
 
   // EXECUTION — Global Perp
   if (site==='Global' && product==='Perp') {
     add('exec-60','执行配置','exec','VAAP确认：指数价格可取 + 杠杆倍数','合规/风控','Scarlett Zhang / Tesla Ma','过VAAP时确认','合约特有：在VAAP阶段需同时确认指数价格可取，并确认币对杠杆倍数',true);
     add('exec-61','执行配置','exec','最大下单量 + 风险限额确认','风控','Tesla Ma / Work Wang','1天','确认最大下单量和下单金额。每个币对对应一个独立的风险限额表');
-    add('exec-62','执行配置','exec','合约后台配置（币对）','Listing Ops','Freya Yu / Rebeca Zhang','1天','在合约后台配置币对');
-    add('exec-63','执行配置','exec','价格限制配置','Listing Ops','Freya Yu / Rebeca Zhang','半天','配置合约价格上下限，限制用户下单价格范围和撮合成交范围');
-    add('exec-64','执行配置','exec','指数配置 + 资金费率','Listing Ops','Freya Yu / Rebeca Zhang','半天','每个币对增加交易所指数配置，并配置资金费率');
+    add('exec-62','执行配置','exec','合约后台配置（币对）','Listing Ops','Freya Yu / Eyang','1天','在合约后台配置币对');
+    add('exec-63','执行配置','exec','价格限制配置','Listing Ops','Freya Yu / Eyang','半天','配置合约价格上下限，限制用户下单价格范围和撮合成交范围');
+    add('exec-64','执行配置','exec','指数配置 + 资金费率','Listing Ops','Freya Yu / Eyang','半天','每个币对增加交易所指数配置，并配置资金费率');
     add('exec-65','执行配置','exec','特殊费率配置（如需）','Listing Ops / 流动性','Freya Yu / Leo Cheng → Eric Zhang','按需','按流动性团队通知需求配置做市商特殊费率，研发检查做市商账号与费率');
     add('exec-66','执行配置','exec','币对发布（隐藏）+ 做市商接入验证','流动性','Leo Cheng','约2小时验证','后台发布但不展示，MM可通过API摆单并验证\n注：Puhui新币对需专项资金申请，约2天');
-    add('launch-10','正式上线','launch','正式上线 + 开放展示 + 风控监控配置','Listing Ops / 风控','Freya Yu / Rebeca Zhang / Work Wang','上线当天','通知风控@Work Wang配置监控',true);
+    add('launch-10','正式上线','launch','正式上线 + 开放展示 + 风控监控配置','Listing Ops / 风控','Freya Yu / Eyang / Work Wang','上线当天','通知风控@Work Wang配置监控',true);
     add('launch-11','正式上线','launch','Marketing 宣发','Marketing','Freya Yu 协调','上线同步','');
   }
 
   // EXECUTION — ID
   if (site==='ID') {
-    add('exec-67','执行配置','exec','准备上币参数 + 通知钱包 + 通知流动性','Listing Ops','Rebeca Zhang → Huaxi Li / George Qiao','半天','填写上币配置表（参考：上币字段说明）。同步通知钱包和流动性团队');
-    add('exec-68','执行配置','exec','后台币种信息参数配置（印尼站财务后台）','Listing Ops','Rebeca Zhang','半天','URL: https://upex-base-rest-finance.id.sre-public.com/');
+    add('exec-67','执行配置','exec','准备上币参数 + 通知钱包 + 通知流动性','Listing Ops','Eyang → Huaxi Li / George Qiao','半天','填写上币配置表（参考：上币字段说明）。同步通知钱包和流动性团队');
+    add('exec-68','执行配置','exec','后台币种信息参数配置（印尼站财务后台）','Listing Ops','Eyang','半天','URL: https://upex-base-rest-finance.id.sre-public.com/');
     add('exec-69','执行配置','exec','钱包币种/链参数配置','钱包','Huaxi Li','1–2天','完成所有链和币种配置');
     add('exec-70','执行配置','exec','研发 Apollo 配置','研发','Aaron Du → Max Liu / Yellow Jiang','1天','通知@Aaron Du，他同步币对参数给研发进行Apollo配置');
     add('exec-71','执行配置','exec','运营后台币对参数配置','Listing Ops','Aaron Du / Aisha Mi','半天','URL: https://upex-base-rest.id.sre-public.com/zh_CN/configSystem/tradeConfig');
@@ -712,8 +718,8 @@ function buildChecklist(site, product, tokenType, opts={}) {
       add('launch-sop10','正式上线','launch','跑通一次跨链提币链路','SG 站 / Trade Ops','Josiah Choong → TradeOps','开充提后首次提币','提币链路：本站用户发起提币（例如 USDC 从 Morph 提出）→ SG 站协助跨链，把对应资产打到目标链上 → SG 站完成跨链转账后，TradeOps 再走已有的那套提币流程。上线后先跑通一次，确认整条链路没问题',true);
     }
 
-    add('launch-15','正式上线','launch','去掉白名单（开充提前必做）','Listing Ops','Eyang / Rebeca Zhang','开充提前','⚠️ 开启充提全量开关前，必须先将白名单限制移除，否则普通用户无法正常充提。\n① 在系统后台移除充提白名单配置\n② 确认白名单已清空\n③ 完成后再执行下一步"开启充提全量开关"',true);
-    add('launch-16','正式上线','launch','开启充提全量开关','Listing Ops','Rebeca Zhang','移除白名单后','确认白名单已移除后，打开充提全量开关。充提开关打开后即完成，无需交易对配置',true);
+    add('launch-15','正式上线','launch','去掉白名单（开充提前必做）','Listing Ops','Eyang','开充提前','⚠️ 开启充提全量开关前，必须先将白名单限制移除，否则普通用户无法正常充提。\n① 在系统后台移除充提白名单配置\n② 确认白名单已清空\n③ 完成后再执行下一步"开启充提全量开关"',true);
+    add('launch-16','正式上线','launch','开启充提全量开关','Listing Ops','Eyang','移除白名单后','确认白名单已移除后，打开充提全量开关。充提开关打开后即完成，无需交易对配置',true);
   }
 
   // EXECUTION — 网络维护关充提
@@ -759,7 +765,7 @@ function buildChecklist(site, product, tokenType, opts={}) {
 
   // 通用：Global + ID 通知 MM 更新交易参数表格（仅 Orderbook）
   if ((site==='Global' || site==='ID') && product==='Orderbook') {
-    add('exec-109','执行配置','exec','通知 MM 交易参数并更新至共享表格','Listing Ops','Rebeca Zhang / Freya Yu','上线前','将交易参数更新至 MM 共享 Google Sheets 表格，并通知 MM：\nhttps://docs.google.com/spreadsheets/d/18UVobtX7Cn1Pe3Y9BImPvK4VHLs60nr9rFtN0ExY9Ko/edit?pli=1&gid=1650980545#gid=1650980545',true);
+    add('exec-109','执行配置','exec','通知 MM 交易参数并更新至共享表格','Listing Ops','Eyang / Freya Yu','上线前','将交易参数更新至 MM 共享 Google Sheets 表格，并通知 MM：\nhttps://docs.google.com/spreadsheets/d/18UVobtX7Cn1Pe3Y9BImPvK4VHLs60nr9rFtN0ExY9Ko/edit?pli=1&gid=1650980545#gid=1650980545',true);
   }
 
   // 《SOP》日常上币-运营位 banner（每次上币都要）
@@ -780,19 +786,19 @@ function buildChecklist(site, product, tokenType, opts={}) {
     add('exec-sop12','执行配置','exec','确定 banner 跳转链接 → ' + bannerJump,'Listing Ops','Lee Li（HK / Global 万能路由）','拿到 banner 后即可做，不用等上线','这个项目' + bannerJump + '（' + bannerWhy + '）。' + (product==='Orderbook'||product==='RFQ' ? '多个币对时选潜在交易量最大的那个。' : '') + '工具里「🖼 Banner 文案」会把拼好的跳转一起生成，直接复制',false,'text','banner跳转链接');
     add('exec-sop13','执行配置','exec','在运营后台配置运营位（运营管理 → 运营配置管理）','Listing Ops','自行配置','币对上线后','6/10 起可以在运营后台自行配置运营位列表，图片直接本地导入，不用再走物料上传群');
     add('exec-sop14','执行配置','exec','（已废弃·留档）物料上传群拿 URL + 找 Robben Luo 配置','Listing Ops','Peter Qiu / Robben Luo','——','6/10 之前的老流程，保留只为对照历史记录：运营位 banner 设计完发到全站物料上传群给 Peter Qiu（要注明站点和生产/测试环境）拿到一个 URL，再到 banner 对接群填运营资源维护表找 Robben Luo 配置上线。现在不用做了，可以直接标「跳过」');
-    add('launch-sop02','正式上线','launch','公告走 Lark 审批流（法务 + 合规审核）','Listing Ops / 法务 / 合规','——','发公告前','自 5/18 起所有公告都要走 Lark 审批流让法务与合规审核，审核完成后才可以发出',true);
+    add('launch-sop02','正式上线','launch','公告走 Lark 审批流（法务 + 合规审核）','Listing Ops / 法务 / 合规','Eyang','发公告前','自 5/18 起所有公告都要走 Lark 审批流让法务与合规审核，审核完成后才可以发出',true);
   }
 
   // 通用：上线准备（非仅上链）— Rebeca / Freya / Eyang / Teddy
   if (product!=='ChainOnly' && product!=='WealthToken' && product!=='Maintenance') {
-    add('exec-110','执行配置','exec','通知 MM 交易参数（价格精度 / 数量精度）并更新对外表格','Listing Ops','Rebeca Zhang / Freya Yu / Eyang','上线前','将每个交易对的价格精度（Price Precision）和数量精度（Quantity Precision）通知 MM，并更新到对外共享表格：\nhttps://docs.google.com/spreadsheets/d/18UVobtX7Cn1Pe3Y9BImPvK4VHLs60nr9rFtN0ExY9Ko/edit?pli=1&gid=0#gid=0',true);
-    add('exec-111','执行配置','exec','通知宣发群上线信息','Listing Ops','Rebeca Zhang / Freya Yu / Eyang / Teddy','上线前1天','在宣发群通知上线时间、币种、交易对、产品类型，附带链接或公告草稿');
-    if (product==='Orderbook') add('exec-112','执行配置','exec','通知 Puhui MM 借币','Listing Ops','Rebeca Zhang / Freya Yu','上线前','通知 Puhui 做市商提前安排借币，确保开盘时有足够流动性',true);
+    add('exec-110','执行配置','exec','通知 MM 交易参数（价格精度 / 数量精度）并更新对外表格','Listing Ops','Eyang / Freya Yu / Eyang','上线前','将每个交易对的价格精度（Price Precision）和数量精度（Quantity Precision）通知 MM，并更新到对外共享表格：\nhttps://docs.google.com/spreadsheets/d/18UVobtX7Cn1Pe3Y9BImPvK4VHLs60nr9rFtN0ExY9Ko/edit?pli=1&gid=0#gid=0',true);
+    add('exec-111','执行配置','exec','通知宣发群上线信息','Listing Ops','Eyang / Freya Yu / Eyang / Teddy','上线前1天','在宣发群通知上线时间、币种、交易对、产品类型，附带链接或公告草稿');
+    if (product==='Orderbook') add('exec-112','执行配置','exec','通知 Puhui MM 借币','Listing Ops','Eyang / Freya Yu','上线前','通知 Puhui 做市商提前安排借币，确保开盘时有足够流动性',true);
     if (nc) add('exec-113','执行配置','exec','新链：补充 Gas Fee + 补充水位','Listing Ops / 钱包','Eyang → Huaxi Li','上线前','① 将 Gas Fee 充至链上钱包地址 ② 补充充提水位确保正常运转。新链必做',true);
-    add('exec-114','执行配置','exec','撰写上线公告','Marketing / Listing Ops','Freya Yu / Rebeca Zhang','上线前1天','公告内容：上线时间、交易对、产品类型、活动（如有）。需经合规审核，不得有误导性声明');
+    add('exec-114','执行配置','exec','撰写上线公告','Marketing / Listing Ops','Freya Yu / Eyang','上线前1天','公告内容：上线时间、交易对、产品类型、活动（如有）。需经合规审核，不得有误导性声明');
     add('exec-115','执行配置','exec','申请宣发 Banner','Marketing','Freya Yu / Teddy','上线前3天','向设计团队提交 Banner 需求（尺寸、品牌规范、内容要点），用于 App / 网站宣传');
-    add('exec-116','执行配置','exec','开盘前配置白名单','Listing Ops','Rebeca Zhang / Eyang','开盘前','在系统后台配置交易白名单，确保开盘按计划进行',true);
-    add('launch-20','正式上线','launch','通知 MM 正式挂单','Listing Ops','Rebeca Zhang / Freya Yu','开盘时','开盘后立即通知做市商挂单，确保盘口流动性',true);
+    add('exec-116','执行配置','exec','开盘前配置白名单','Listing Ops','Eyang','开盘前','在系统后台配置交易白名单，确保开盘按计划进行',true);
+    add('launch-20','正式上线','launch','通知 MM 正式挂单','Listing Ops','Eyang / Freya Yu','开盘时','开盘后立即通知做市商挂单，确保盘口流动性',true);
   }
 
 
@@ -853,29 +859,92 @@ function toLocalDateStr(d) {
   const day = String(d.getDate()).padStart(2,'0');
   return `${y}-${m}-${day}`;
 }
+// 主预算的发奖按活动拆：录入时分开填，存成一条（金额是三项之和），明细留在 breakdown 里。
+// 加/改活动只动这个数组，录入框、汇总、粘贴识别都会跟着变。
+const REWARD_ACTIVITIES = [
+  { key:'newUser', label:'新客活动', short:'新客', alias:/新客|活动\s*1|act1/i },
+  { key:'vip',     label:'VIP 活动', short:'VIP',  alias:/vip|活动\s*2|act2/i },
+  { key:'inst',    label:'机构活动', short:'机构', alias:/机构|活动\s*3|act3/i },
+];
+function breakdownText(bd) {
+  if (!bd) return '';
+  return REWARD_ACTIVITIES
+    .filter(a => Number(bd[a.key]) > 0)
+    .map(a => a.short + ' ' + Number(bd[a.key]).toLocaleString('en-US', { maximumFractionDigits: 6 }))
+    .join(' / ');
+}
+function sumBreakdown(bd) {
+  return REWARD_ACTIVITIES.reduce((s, a) => s + (Number((bd || {})[a.key]) || 0), 0);
+}
+
 const USDGO_LOCAL_KEY = 'usdgo_budget_v1';
-const USDGO_DEFAULT_STATE = { openingBalance: 0, openingDate: toLocalDateStr(new Date()), monthlyIncome: 48548, cardScenarioBurn: 2000, entries: [] };
+// 卡活动是另一笔钱，单独一本流水，不跟主预算混在一起算
+const CARD_DEFAULT = {
+  openingBalance: 0,
+  openingDate: '2026-10-29',
+  entries: [
+    { id:'card-seed-1', date:'2026-10-30', type:'cr', amount:30000,    note:'卡活动预算注入' },
+    { id:'card-seed-2', date:'2026-11-18', type:'dr', amount:0.011767, note:'发奖' },
+  ],
+};
+const USDGO_DEFAULT_STATE = { openingBalance: 0, openingDate: toLocalDateStr(new Date()), monthlyIncome: 48548, cardScenarioBurn: 2000, entries: [], card: CARD_DEFAULT };
 function saveUsdgoLocal(state) { try { localStorage.setItem(USDGO_LOCAL_KEY, JSON.stringify(state)); } catch(e) {} }
 function loadUsdgoLocal() { try { return JSON.parse(localStorage.getItem(USDGO_LOCAL_KEY) || 'null'); } catch(e) { return null; } }
-async function loadUsdgoBudget() {
+const BUDGET_BACKUP_KEY = 'usdgo_budget_backups_v1';
+function budgetCount(st) {
+  return ((st && st.entries) || []).length + (((st && st.card) || {}).entries || []).length;
+}
+// 跟任务清单同一个教训：读失败不能当成"云端是空的"，否则一改就把整本账覆盖掉
+async function loadUsdgoBudgetEx() {
   try {
     const { data, error } = await db.from('usdgo_budget').select('data').eq('id','main').maybeSingle();
-    if (error) { console.error('Budget load error:', error); markCloud(false, 'USDGO 预算读取失败：' + (error.message||error)); return null; }
-    return data ? data.data : null;
-  } catch(e) { console.error('Budget load exception:', e); return null; }
+    if (error) {
+      console.error('Budget load error:', error);
+      markCloud(false, 'USDGO 预算读取失败：' + (error.message||error));
+      return { ok:false, data:null, err: error.message || String(error) };
+    }
+    return { ok:true, data: data ? data.data : null };
+  } catch(e) {
+    console.error('Budget load exception:', e);
+    markCloud(false, 'USDGO 预算读取异常：' + String(e.message || e));
+    return { ok:false, data:null, err: String(e.message || e) };
+  }
 }
-async function syncUsdgoBudget(state) {
-  saveUsdgoLocal(state); // 本地兜底，云端失败也不丢当天录入
+async function loadUsdgoBudget() { const r = await loadUsdgoBudgetEx(); return r.ok ? r.data : null; }
+async function syncUsdgoBudget(state, opts) {
+  const o = opts || {};
+  saveUsdgoLocal(state);
+  pushBackup(BUDGET_BACKUP_KEY, state, '保存', budgetCount(state));
+  if (o.cloudDown) return { ok:false, skipped:true };            // 读失败时绝不往上写
+  if (budgetCount(state) === 0 && !o.allowEmpty) {
+    console.warn('预算是空的，已跳过云端写入（避免覆盖云端数据）');
+    return { ok:false, skipped:true };
+  }
   try {
     const { error } = await db.from('usdgo_budget').upsert({ id:'main', data: state, updated_at: new Date().toISOString() });
-    if (error) { console.error('Budget sync error:', error); markCloud(false, 'USDGO 预算保存失败：' + (error.message||error)); }
-  } catch(e) { console.error('Budget sync exception:', e); }
+    if (error) { console.error('Budget sync error:', error); markCloud(false, 'USDGO 预算保存失败：' + (error.message||error)); return { ok:false, err:error.message }; }
+    return { ok:true };
+  } catch(e) { console.error('Budget sync exception:', e); markCloud(false, 'USDGO 预算保存异常：' + String(e.message||e)); return { ok:false, err:String(e) }; }
 }
 // ─── 任务清单：存储 helpers（云端 + 本地兜底，跟 USDGO 预算同一套模式）──────────
 const TASKS_LOCAL_KEY = 'misc_tasks_v1';
 const TASKS_DEFAULT_STATE = { tasks: [], notes: [] };
 function saveTasksLocal(state) { try { localStorage.setItem(TASKS_LOCAL_KEY, JSON.stringify(state)); } catch(e) {} }
 function loadTasksLocal() { try { return JSON.parse(localStorage.getItem(TASKS_LOCAL_KEY) || 'null'); } catch(e) { return null; } }
+// 通用的本地滚动快照。云端出问题时这是唯一能捞回来的东西。
+function loadBackups(key) {
+  try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; }
+}
+function pushBackup(key, state, why, count) {
+  if (!count) return;                                  // 空的不留
+  try {
+    const list = loadBackups(key);
+    if (list[0] && JSON.stringify(list[0].state) === JSON.stringify(state)) return;
+    list.unshift({ ts: new Date().toISOString(), why: why || '', n: count, state });
+    localStorage.setItem(key, JSON.stringify(list.slice(0, 10)));
+  } catch (e) {}
+}
+
 // 本地滚动备份：每次读到 / 存下非空数据就留一份快照，最多 10 份。
 // 云端出问题的时候，这是唯一能捞回来的东西。
 const TASKS_BACKUP_KEY = 'misc_tasks_backups_v1';
@@ -933,11 +1002,9 @@ async function loadMiscTasksEx() {
   try {
     const { data, error } = await db.from('misc_tasks').select('data').eq('id','main').maybeSingle();
     if (error) { console.error('Tasks load error:', error); markCloud(false, '任务清单读取失败：' + (error.message||error)); return { ok:false, data:null, err: error.message || String(error) }; }
-    markCloud(true);
     return { ok:true, data: data ? data.data : null };
   } catch(e) {
     console.error('Tasks load exception:', e);
-    markCloud(false, '任务清单读取失败：' + String(e && e.message || e));
     return { ok:false, data:null, err: String(e && e.message || e) };
   }
 }
@@ -956,9 +1023,8 @@ async function syncMiscTasks(state, opts) {
   try {
     const { error } = await db.from('misc_tasks').upsert({ id:'main', data: state, updated_at: new Date().toISOString() });
     if (error) { console.error('Tasks sync error:', error); markCloud(false, '任务清单保存失败：' + (error.message||error)); return { ok:false, err: error.message }; }
-    markCloud(true);
     return { ok:true };
-  } catch(e) { console.error('Tasks sync exception:', e); markCloud(false, '任务清单保存失败：' + String(e && e.message || e)); return { ok:false, err:String(e) }; }
+  } catch(e) { console.error('Tasks sync exception:', e); return { ok:false, err:String(e) }; }
 }
 // 本周（周一~周日）的日期区间字符串，用来判断"本周新增"
 function thisWeekRange() {
@@ -1003,24 +1069,15 @@ function migrateStepKeys(r) {
     const oldList = buildChecklistV1(r.site, r.product, r.tokenType, opts) || [];
     const newList = buildChecklist(r.site, r.product, r.tokenType, opts) || [];
     const idByContent = {};
-    newList.forEach(st => {
-      const key = st.phase + '|' + st.task;
-      (idByContent[key] || (idByContent[key] = [])).push(st.id);
-    });
-    const occurrence = {};
-    const idByOldIndex = oldList.map(st => {
-      const key = st.phase + '|' + st.task;
-      const n = occurrence[key] || 0;
-      occurrence[key] = n + 1;
-      return (idByContent[key] || [])[n] || STEP_RENAMES[key];
-    });
+    newList.forEach(st => { idByContent[st.phase + '|' + st.task] = st.id; });
     let lost = 0;
     const remap = (obj) => {
       const out = {};
       Object.entries(obj || {}).forEach(([k, v]) => {
         const old = oldList[+k];
         if (!old) { lost++; return; }
-        const id = idByOldIndex[+k];
+        const key = old.phase + '|' + old.task;
+        const id = idByContent[key] || STEP_RENAMES[key];
         if (id) out[id] = v; else lost++;
       });
       return out;
@@ -3955,7 +4012,7 @@ function ChecklistView({ record, onBack, onUpdate, addToast, allRecords }) {
     const nowDone = !checked[idx];
     const newChecked = {...checked, [idx]: nowDone};
     const newNA = nowDone ? {...naSteps, [idx]:false} : naSteps;
-    const step = checklist.find(st => st.id === idx);
+    const step = checklist[idx];
     const newTotal = countDone(newChecked, newNA, checklist);
     let msg = nowDone ? ('✅ ' + step.task.slice(0,28)) : ('↩ 撤销：' + step.task.slice(0,24));
     if (nowDone && newTotal===checklist.length) msg = '🎉 ' + record.tokenName + ' 全部完成！';
@@ -3967,7 +4024,7 @@ function ChecklistView({ record, onBack, onUpdate, addToast, allRecords }) {
     const newNA = {...naSteps, [idx]: nowNA};
     const newChecked = nowNA ? {...checked, [idx]:false} : checked;
     onUpdate({...record, naSteps:newNA, checked:newChecked, updatedAt:new Date().toISOString()},
-      nowNA ? ('— N/A：' + (checklist.find(st => st.id === idx)?.task||'').slice(0,20)) : '');
+      nowNA ? ('— N/A：' + (checklist[idx]?.task||'').slice(0,20)) : '');
   };
 
   const saveStepNote = (idx) => {
@@ -4323,7 +4380,7 @@ function ChecklistView({ record, onBack, onUpdate, addToast, allRecords }) {
                             {(step.inputOptions||[]).map(opt=>{
                               const sel = stepFields[step.inputKey]===opt;
                               return (
-                                <button key={opt} onClick={e=>{e.stopPropagation();setStepField(step.inputKey,sel?'':opt,step.id);}}
+                                <button key={opt} onClick={e=>{e.stopPropagation();setStepField(step.inputKey,sel?'':opt,step.idx);}}
                                   style={{fontSize:12,padding:'4px 12px',borderRadius:14,cursor:'pointer',
                                     background:sel?'#FDE68A':'white',color:'#2D2D2D',
                                     border:`${(sel) ? '3px' : '2px'} solid #2D2D2D`,fontWeight:sel?700:400}}>
@@ -4796,7 +4853,7 @@ function DetailPanel({ record, onClose, onUpdate, onOpenFull, onCopy, scrollToPh
                         {step.inputType==='select' && !isNA && (
                           <div style={{display:'flex',gap:3,flexWrap:'wrap',marginTop:2}}>
                             {(step.inputOptions||[]).map(opt=>(
-                              <button key={opt} onClick={e=>{e.stopPropagation();!isCancelled&&setStepField(step.inputKey,fieldVal===opt?'':opt,step.id);}}
+                              <button key={opt} onClick={e=>{e.stopPropagation();!isCancelled&&setStepField(step.inputKey,fieldVal===opt?'':opt,step.idx);}}
                                 style={{fontSize:10,padding:'2px 8px',borderRadius:12,cursor:isCancelled?'default':'pointer',
                                   background:fieldVal===opt?'#FDE68A':step.inputType?'#F5F0E6':'#F5F0E6',
                                   color:'#2D2D2D',
@@ -5664,6 +5721,7 @@ function Sidebar({ page, onPage, records }) {
         <NavItem id="usdgo_budget" icon="💰" label="USDGO 预算" />
         <NavItem id="task_board" icon="🗂" label="任务清单" />
         <ParamNav page={page} onPage={onPage} />
+        <NavItem id="flow_finder" icon="🔎" label="流程查询器" />
         <NavItem id="ann_templates" icon="📑" label="公告模板" />
       </div>
       {/* Footer */}
@@ -5774,6 +5832,242 @@ function SiteView({ site, records, onOpen, onUpdate, onNew, onImport, onDelete, 
 }
 
 // ─── USDGO 活动预算计算器 ───────────────────────────────────────────────────────
+// 解析从 Excel 粘来的流水：日期 / Balance / DR / CR。
+// 日期兼容 2026-11-18、2026/11/18、11月18日 三种写法；数字自动去掉千分位。
+// 顺带拿 Balance 列对一遍账，对不上就报出来——这正是她当初"总是对不上帐"的来源。
+function parsePastedLedger(text, openingBalance) {
+  const lines = String(text || '').split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim() !== '');
+  const out = { entries: [], errors: [], reconcile: [] };
+  if (!lines.length) { out.errors.push('没粘贴内容'); return out; }
+  const delim = lines.some(l => l.includes('\t')) ? '\t' : ',';
+  const rows = lines.map(l => l.split(delim).map(p => p.trim()));
+
+  const pDate = (s) => {
+    s = (s || '').trim();
+    let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    if (m) return m[1] + '-' + String(m[2]).padStart(2,'0') + '-' + String(m[3]).padStart(2,'0');
+    m = s.match(/^(\d{1,2})月\s*(\d{1,2})日/);        // 10月30日 → 按当前年份
+    if (m) return new Date().getFullYear() + '-' + String(m[1]).padStart(2,'0') + '-' + String(m[2]).padStart(2,'0');
+    m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (m) return m[3] + '-' + String(m[1]).padStart(2,'0') + '-' + String(m[2]).padStart(2,'0');
+    return null;
+  };
+  const pNum = (s) => {
+    if (s == null) return 0;
+    const c = String(s).replace(/[,\s￥$]/g, '');
+    if (c === '' || c === '-' || c === '—') return 0;
+    const v = parseFloat(c);
+    return isNaN(v) ? 0 : v;
+  };
+
+  const head = rows[0].map(c => c.toLowerCase());
+  const find = (re) => head.findIndex(c => re.test(c));
+  let iDate = find(/日期|date/), iBal = find(/balance|余额/), iDr = find(/^dr$|支出|发奖/), iCr = find(/^cr$|收入|注入/);
+  let data = rows;
+  if (iDate >= 0 && iDr >= 0 && iCr >= 0) data = rows.slice(1);
+  else { iDate = 0; iBal = 1; iDr = 2; iCr = 3; }      // 没表头就按这个列序
+
+  let bal = Number(openingBalance) || 0;
+  data.forEach((p, i) => {
+    const d = pDate(p[iDate]);
+    if (!d) { out.errors.push('第 ' + (i+1) + ' 行日期看不懂：' + p.join(' | ')); return; }
+    const dr = pNum(p[iDr]), cr = pNum(p[iCr]);
+    // ⚠ 她表里的 Balance 记的是"当天变动之前"的余额：
+    // 10/30 行显示 0.00 且 CR 30000，余额 30,000 出现在 10/31 行。
+    // 所以要拿"这一行变动前"的累加值去对，对完再把这行的进出算进去，顺序反了会整列差一行。
+    if (iBal >= 0 && p[iBal] != null && String(p[iBal]).trim() !== '') {
+      const shown = pNum(p[iBal]);
+      if (Math.abs(bal - shown) > 0.000001) {
+        out.reconcile.push(d + '：按上面累加下来应为 ' + bal + '，表里写的是 ' + shown);
+        bal = shown;                                     // 以表里的为准继续对，免得一处错后面全错
+      }
+    }
+    if (!dr && !cr) return;                              // 只有余额、没有进出的行，对完账就跳过
+    if (cr > 0) out.entries.push({ id: genId(), date: d, type: 'cr', amount: cr, note: '粘贴导入' });
+    if (dr > 0) out.entries.push({ id: genId(), date: d, type: 'dr', amount: dr, note: '粘贴导入' });
+    bal = bal - dr + cr;
+  });
+  return out;
+}
+
+// 卡活动预算流水：只记实际发生的，不做预测——这笔钱是定额的，花完就没了
+function CardBudgetLedger({ card, onChange, addToast }) {
+  // 卡活动的金额会出现 0.011767 这种小数，所以保留 6 位，不跟主账那套两位的走
+  const fmtMoney = (n) => {
+    const v = Number(n) || 0;
+    const dp = (Math.abs(v) > 0 && Math.abs(v) < 1) ? 6 : 2;
+    return v.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: 6 });
+  };
+  const c = card || CARD_DEFAULT;
+  const [date, setDate] = useState(toLocalDateStr(new Date()));
+  const [type, setType] = useState('dr');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [editOpening, setEditOpening] = useState(false);
+  const [showPaste, setShowPaste] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [pasteWarn, setPasteWarn] = useState([]);
+  const [obInput, setObInput] = useState(String(c.openingBalance || 0));
+  const [odInput, setOdInput] = useState(c.openingDate || '');
+
+  // 期初之后的才算，跟主账一个规矩
+  const live = (c.entries || []).filter(e => e.date > c.openingDate)
+    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  let bal = Number(c.openingBalance) || 0;
+  const rows = live.map(e => {
+    const amt = Number(e.amount) || 0;
+    bal += (e.type === 'cr' ? amt : -amt);
+    return { ...e, balance: bal };
+  });
+  const totalIn = live.filter(e => e.type === 'cr').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const totalOut = live.filter(e => e.type === 'dr').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const used = totalIn > 0 ? (totalOut / totalIn * 100) : 0;
+
+  const add = () => {
+    const amt = Number(String(amount).replace(/,/g, ''));
+    if (!amt || amt <= 0) { addToast && addToast('⚠ 金额填一下'); return; }
+    onChange({ ...c, entries: [...(c.entries || []), { id: genId(), date, type, amount: amt, note: note.trim() }] });
+    setAmount(''); setNote('');
+    addToast && addToast('✅ 已记到卡活动预算');
+  };
+  const del = (id) => onChange({ ...c, entries: (c.entries || []).filter(e => e.id !== id) });
+  const saveOpening = () => {
+    onChange({ ...c, openingBalance: Number(String(obInput).replace(/,/g, '')) || 0, openingDate: odInput });
+    setEditOpening(false);
+    addToast && addToast('✅ 期初已更新');
+  };
+
+  const doPaste = () => {
+    const r = parsePastedLedger(pasteText, Number(c.openingBalance) || 0);
+    if (r.errors.length && !r.entries.length) { addToast && addToast('❌ ' + r.errors[0]); return; }
+    if (!r.entries.length) { addToast && addToast('⚠ 没解析出任何记录'); return; }
+    onChange({ ...c, entries: [...(c.entries || []), ...r.entries] });
+    setPasteText(''); setShowPaste(false);
+    setPasteWarn(r.reconcile);
+    addToast && addToast('✅ 导入 ' + r.entries.length + ' 条' + (r.reconcile.length ? '，有 ' + r.reconcile.length + ' 天余额对不上' : ''));
+  };
+
+  const inp = { border:'2px solid #2D2D2D', borderRadius:12, padding:'4px 8px', fontSize:12, fontFamily:'inherit', outline:'none', boxSizing:'border-box' };
+  const th = { position:'sticky', top:0, background:'#D4A5E8', padding:'7px 10px', color:'#2D2D2D', fontWeight:600, fontSize:11, borderBottom:'2px solid #2D2D2D' };
+
+  return (
+    <div className="hl-card" style={{flex:'1 1 420px', minWidth:340, background:'white', borderRadius:20, overflow:'hidden',
+      border:'2px solid #2D2D2D', boxShadow:'4px 4px 0 #2D2D2D', display:'flex', flexDirection:'column'}}>
+      <div style={{padding:'10px 14px', borderBottom:'2px solid #2D2D2D', background:'#D4A5E8'}}>
+        <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D'}}>💳 卡活动预算流水</div>
+        <div style={{fontSize:11, color:'#2D2D2D', marginTop:2}}>
+          另一笔钱，和左边的主预算完全分开算；只记实际发生，不做预测
+        </div>
+      </div>
+
+      <div style={{display:'flex', gap:8, padding:'8px 12px', borderBottom:'2px solid #F5F0E6', flexWrap:'wrap'}}>
+        <div style={{flex:'1 1 110px'}}>
+          <div style={{fontSize:10, color:'#6B6B6B'}}>已注入</div>
+          <div style={{fontSize:15, fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(totalIn)}</div>
+        </div>
+        <div style={{flex:'1 1 110px'}}>
+          <div style={{fontSize:10, color:'#6B6B6B'}}>已花费</div>
+          <div style={{fontSize:15, fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(totalOut)}</div>
+        </div>
+        <div style={{flex:'1 1 110px'}}>
+          <div style={{fontSize:10, color:'#6B6B6B'}}>剩余（{used.toFixed(2)}% 已用）</div>
+          <div style={{fontSize:15, fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(bal)}</div>
+        </div>
+      </div>
+
+      <div style={{padding:'8px 12px', borderBottom:'2px solid #F5F0E6', display:'flex', gap:6, flexWrap:'wrap', alignItems:'center'}}>
+        <input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...inp, width:140}}/>
+        <select value={type} onChange={e=>setType(e.target.value)} style={{...inp, background:'white'}}>
+          <option value="dr">DR 支出</option>
+          <option value="cr">CR 收入</option>
+        </select>
+        <input value={amount} onChange={e=>setAmount(e.target.value)} placeholder="金额"
+          onKeyDown={e=>{ if(e.key==='Enter' && !e.nativeEvent.isComposing) add(); }} style={{...inp, width:110}}/>
+        <input value={note} onChange={e=>setNote(e.target.value)} placeholder="备注"
+          onKeyDown={e=>{ if(e.key==='Enter' && !e.nativeEvent.isComposing) add(); }} style={{...inp, flex:1, minWidth:90}}/>
+        <button className="btn" onClick={add} style={{background:'#A8E6CF', color:'#2D2D2D', border:'2px solid #2D2D2D',
+          borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer'}}>+ 记一笔</button>
+      </div>
+
+      <div style={{padding:'6px 12px', borderBottom:'2px solid #F5F0E6'}}>
+        <span onClick={()=>setShowPaste(v=>!v)} style={{fontSize:11, color:'#2D2D2D', cursor:'pointer', textDecoration:'underline'}}>
+          {showPaste ? '收起' : '📋 从 Excel 粘贴（日期 / Balance / DR / CR 四列直接选中复制过来）'}
+        </span>
+        {showPaste && (
+          <div style={{marginTop:6}}>
+            <textarea value={pasteText} onChange={e=>setPasteText(e.target.value)} rows={5}
+              placeholder={'日期\tBalance\tDR\tCR\n10月30日\t0.00\t\t30000\n11月18日\t30,000.00\t0.011767\t'}
+              style={{...inp, width:'100%', resize:'vertical', fontFamily:'monospace', lineHeight:1.5}}/>
+            <button className="btn" onClick={doPaste} style={{marginTop:6, background:'#FDE68A', color:'#2D2D2D',
+              border:'2px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer'}}>导入</button>
+          </div>
+        )}
+        {pasteWarn.length > 0 && (
+          <div style={{marginTop:6, background:'#F7C8D4', border:'2px solid #2D2D2D', borderRadius:12, padding:'6px 9px'}}>
+            <div style={{fontSize:11, fontWeight:700, color:'#2D2D2D', marginBottom:3}}>⚠ 这几天跟你表里的 Balance 对不上：</div>
+            {pasteWarn.slice(0,6).map((w,i)=>(<div key={i} style={{fontSize:10, color:'#2D2D2D', lineHeight:1.6}}>{w}</div>))}
+            <span onClick={()=>setPasteWarn([])} style={{fontSize:10, color:'#6B6B6B', cursor:'pointer', textDecoration:'underline'}}>知道了</span>
+          </div>
+        )}
+      </div>
+
+      <div style={{padding:'6px 12px', borderBottom:'2px solid #F5F0E6', fontSize:11, color:'#6B6B6B'}}>
+        期初 {c.openingDate} · {fmtMoney(c.openingBalance)}
+        <span onClick={()=>{ setObInput(String(c.openingBalance||0)); setOdInput(c.openingDate||''); setEditOpening(v=>!v); }}
+          style={{marginLeft:8, color:'#2D2D2D', textDecoration:'underline', cursor:'pointer'}}>改</span>
+        {editOpening && (
+          <span style={{display:'inline-flex', gap:6, marginLeft:8, alignItems:'center'}}>
+            <input type="date" value={odInput} onChange={e=>setOdInput(e.target.value)} style={{...inp, width:135}}/>
+            <input value={obInput} onChange={e=>setObInput(e.target.value)} style={{...inp, width:90}}/>
+            <button className="btn" onClick={saveOpening} style={{background:'#FDE68A', color:'#2D2D2D', border:'2px solid #2D2D2D',
+              borderRadius:50, padding:'2px 10px', fontSize:11, fontWeight:700, cursor:'pointer'}}>存</button>
+          </span>
+        )}
+      </div>
+
+      <div style={{flex:1, maxHeight:460, overflowY:'auto', overflowX:'auto'}}>
+        {rows.length === 0 ? (
+          <div style={{padding:'30px 0', textAlign:'center', color:'#6B6B6B', fontSize:13}}>还没有记录</div>
+        ) : (
+          <table style={{width:'100%', borderCollapse:'collapse', fontSize:13, tableLayout:'fixed'}}>
+            <colgroup>
+              <col style={{width:104}}/><col/><col/><col style={{width:116}}/>
+              <col style={{width:92}}/><col style={{width:32}}/>
+            </colgroup>
+            <thead><tr>
+              <th style={{...th, textAlign:'left', whiteSpace:'nowrap'}}>日期</th>
+              <th style={{...th, textAlign:'right', whiteSpace:'nowrap'}}>DR 支出</th>
+              <th style={{...th, textAlign:'right', whiteSpace:'nowrap'}}>CR 收入</th>
+              <th style={{...th, textAlign:'right', whiteSpace:'nowrap'}}>Balance</th>
+              <th style={{...th, textAlign:'left', whiteSpace:'nowrap'}}>备注</th>
+              <th style={{...th, padding:'7px 4px'}}></th>
+            </tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.id} className="hl-row" style={{background: i%2===0?'white':'#F5F0E6', borderTop:'2px solid #2D2D2D'}}>
+                  <td style={{padding:'6px 10px', whiteSpace:'nowrap', color:'#2D2D2D'}}>{r.date}</td>
+                  <td style={{padding:'6px 10px', textAlign:'right', whiteSpace:'nowrap', color: r.type==='dr'?'#2D2D2D':'#6B6B6B'}}>
+                    {r.type==='dr' ? '-'+fmtMoney(r.amount) : '—'}
+                  </td>
+                  <td style={{padding:'6px 10px', textAlign:'right', whiteSpace:'nowrap', fontWeight: r.type==='cr'?700:400, color: r.type==='cr'?'#2D2D2D':'#6B6B6B'}}>
+                    {r.type==='cr' ? '+'+fmtMoney(r.amount) : '—'}
+                  </td>
+                  <td style={{padding:'6px 10px', textAlign:'right', whiteSpace:'nowrap', fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(r.balance)}</td>
+                  <td title={r.note || ''} style={{padding:'6px 10px', color:'#6B6B6B', fontSize:12,
+                    whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{r.note || ''}</td>
+                  <td style={{padding:'6px 4px', textAlign:'center'}}>
+                    <span onClick={()=>del(r.id)} style={{cursor:'pointer', color:'#6B6B6B', fontSize:12}}>🗑</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function UsdgoBudgetView({ addToast }) {
   const [state, setState] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -5781,6 +6075,7 @@ function UsdgoBudgetView({ addToast }) {
   const [entryAmount, setEntryAmount] = useState('');
   const [entryType, setEntryType] = useState('expense'); // 'expense'=发奖出金 | 'income'=分润入金
   const [entryNote, setEntryNote] = useState('');
+  const [actAmounts, setActAmounts] = useState({});   // 三个活动各填多少
   const [showSettings, setShowSettings] = useState(false);
   const [openingBalanceInput, setOpeningBalanceInput] = useState('');
   const [openingDateInput, setOpeningDateInput] = useState('');
@@ -5790,26 +6085,47 @@ function UsdgoBudgetView({ addToast }) {
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [reconcileWarnings, setReconcileWarnings] = useState([]);
+  const [cloudDown, setCloudDown] = useState(null);
+  const [cloudEmptyWarn, setCloudEmptyWarn] = useState(null);
+  const [showBackups, setShowBackups] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const cloud = await loadUsdgoBudget();
-      const local = loadUsdgoLocal();
-      const st = { ...USDGO_DEFAULT_STATE, ...(cloud || local || {}) };
-      setState(st);
-      setOpeningBalanceInput(String(st.openingBalance));
-      setOpeningDateInput(st.openingDate);
-      setMonthlyIncomeInput(String(st.monthlyIncome));
-      setCardBurnInput(String(st.cardScenarioBurn));
-      setLoading(false);
-    })();
-  }, []);
+  useEffect(() => { reloadBudget(); }, []);
+
+  async function reloadBudget() {
+    setLoading(true);
+    const r = await loadUsdgoBudgetEx();
+    const local = loadUsdgoLocal();
+    let st;
+    if (!r.ok) {
+      // 云端读不到：用本地的顶着，并锁住云端写入，免得把整本账覆盖成默认值
+      setCloudDown(r.err || '读取失败');
+      st = { ...USDGO_DEFAULT_STATE, ...(local || {}) };
+    } else {
+      setCloudDown(null);
+      const cloudN = budgetCount(r.data), localN = budgetCount(local);
+      const use = (cloudN === 0 && localN > 0) ? local : (r.data || local || {});
+      setCloudEmptyWarn(cloudN === 0 && localN > 0 ? localN : null);
+      st = { ...USDGO_DEFAULT_STATE, ...use };
+      pushBackup(BUDGET_BACKUP_KEY, st, '载入', budgetCount(st));
+    }
+    setState(st);
+    setOpeningBalanceInput(String(st.openingBalance));
+    setOpeningDateInput(st.openingDate);
+    setMonthlyIncomeInput(String(st.monthlyIncome));
+    setCardBurnInput(String(st.cardScenarioBurn));
+    setLoading(false);
+  }
 
   if (loading || !state) {
     return <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',color:'#6B6B6B',fontSize:14}}>加载中...</div>;
   }
 
-  const persist = (newState) => { setState(newState); syncUsdgoBudget(newState); };
+  const persist = (newState) => {
+    setState(newState);
+    syncUsdgoBudget(newState, { cloudDown: !!cloudDown }).then(r => {
+      if (r && r.skipped && cloudDown) addToast && addToast('⚠ 云端没连上，这次改动只存在本机');
+    });
+  };
 
   const fmtMoney = (n) => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 
@@ -5871,13 +6187,26 @@ function UsdgoBudgetView({ addToast }) {
   };
 
   const addEntry = () => {
+    if (entryType === 'expense') {
+      // 发奖：三个活动分开填，存成一条，金额是三项之和
+      const bd = {};
+      REWARD_ACTIVITIES.forEach(a => { bd[a.key] = parseFloat(actAmounts[a.key]) || 0; });
+      const amt = sumBreakdown(bd);
+      if (!amt || amt <= 0) { addToast && addToast('三个活动至少填一个金额'); return; }
+      const autoNote = breakdownText(bd);
+      const entry = { id: genId(), date: entryDate, type: 'expense', amount: amt, breakdown: bd,
+                      note: entryNote.trim() ? entryNote.trim() + '｜' + autoNote : autoNote };
+      persist({ ...state, entries: [...(state.entries||[]), entry] });
+      setActAmounts({}); setEntryNote('');
+      addToast && addToast('✅ 已记录发奖 ' + fmtMoney(amt) + '（' + autoNote + '）');
+      return;
+    }
     const amt = parseFloat(entryAmount);
     if (!amt || amt<=0) { addToast&&addToast('请输入有效金额'); return; }
     const entry = { id: genId(), date: entryDate, type: entryType, amount: amt, note: entryNote.trim() };
-    const newState = { ...state, entries: [...(state.entries||[]), entry] };
-    persist(newState);
+    persist({ ...state, entries: [...(state.entries||[]), entry] });
     setEntryAmount(''); setEntryNote('');
-    addToast&&addToast(entryType==='expense'?`✅ 已记录发奖出金 ${fmtMoney(amt)}`:`✅ 已记录分润入金 ${fmtMoney(amt)}`);
+    addToast&&addToast('✅ 已记录分润入金 ' + fmtMoney(amt));
   };
   const deleteEntry = (id) => {
     persist({ ...state, entries: (state.entries||[]).filter(e=>e.id!==id) });
@@ -5908,15 +6237,36 @@ function UsdgoBudgetView({ addToast }) {
     };
 
     // 识别表头：如果直接从 Excel 选中「日期/Balance/DR/CR」几列复制过来，自动认出这几列
+    const errorsPre = [];
     const headerCells = rows[0].map(c=>c.toLowerCase());
     const findCol = (re) => headerCells.findIndex(c=>re.test(c));
     const hDate = findCol(/日期|date/);
     const hBal = findCol(/balance|余额/);
     const hDr = findCol(/^dr$|支出|出金|发奖/);
     const hCr = findCol(/^cr$|收入|入金|分润/);
+    // 三个活动各自一列也能认（表头写 新客 / VIP / 机构，或者 活动1 / 活动2 / 活动3）
+    const hAct = REWARD_ACTIVITIES.map(a => headerCells.findIndex(c => a.alias.test(c)));
+    const hasActCols = hDate>=0 && hAct.some(i => i>=0);
     const hasDrCrHeader = hDate>=0 && hDr>=0 && hCr>=0;
 
     let mode, dateIdx, balIdx, drIdx, crIdx, dataRows, headerOffset;
+    if (hasActCols && !hasDrCrHeader) {
+      // 只有活动列：每天一行，三个活动各一列，合计成一条发奖
+      const out = [];
+      rows.slice(1).forEach((parts, i) => {
+        const dateStr = parseDateFlexible(parts[hDate]);
+        if (!dateStr) { if (parts.join('').trim()) errorsPre.push('第' + (i+2) + '行日期不认识：' + parts.join(' | ')); return; }
+        const bd = {};
+        REWARD_ACTIVITIES.forEach((a, k) => { bd[a.key] = hAct[k] >= 0 ? (parseNumFlexible(parts[hAct[k]]) || 0) : 0; });
+        const amt = sumBreakdown(bd);
+        if (amt > 0) out.push({ id:genId(), date:dateStr, type:'expense', amount:amt, breakdown:bd, note:breakdownText(bd) });
+      });
+      if (!out.length) { addToast&&addToast('没解析出发奖记录，检查一下表头'); return; }
+      persist({ ...state, entries: [...(state.entries||[]), ...out] });
+      setBulkText(''); setShowBulkImport(false); setReconcileWarnings([]);
+      addToast&&addToast('✅ 按活动导入 ' + out.length + ' 天的发奖');
+      return;
+    }
     if (hasDrCrHeader) {
       mode='drcr'; dateIdx=hDate; balIdx=hBal; drIdx=hDr; crIdx=hCr;
       dataRows = rows.slice(1); headerOffset = 2;
@@ -5929,7 +6279,7 @@ function UsdgoBudgetView({ addToast }) {
     }
 
     const newEntries = [];
-    const errors = [];
+    const errors = errorsPre;
     const reconcileIssues = [];
     let checkBal = Number(state.openingBalance)||0;
 
@@ -5979,9 +6329,16 @@ function UsdgoBudgetView({ addToast }) {
     }
   };
   const saveSettings = () => {
-    const ob = parseFloat(openingBalanceInput)||0;
-    const mi = parseFloat(monthlyIncomeInput)||0;
-    persist({ ...state, openingBalance: ob, openingDate: openingDateInput, monthlyIncome: mi });
+    // 输入框是空的就保留原值，不要当成 0——分润被悄悄改成 0 会让年底预测只剩支出
+    const numOr = (inputVal, fallback) => {
+      const t = String(inputVal).trim();
+      if (t === '') return fallback;
+      const v = parseFloat(t);
+      return isNaN(v) ? fallback : v;
+    };
+    const ob = numOr(openingBalanceInput, state.openingBalance);
+    const mi = numOr(monthlyIncomeInput, state.monthlyIncome);
+    persist({ ...state, openingBalance: ob, openingDate: openingDateInput || state.openingDate, monthlyIncome: mi });
     setShowSettings(false);
     addToast&&addToast('✅ 预算设置已保存');
   };
@@ -6011,9 +6368,16 @@ function UsdgoBudgetView({ addToast }) {
     const today = new Date(); today.setHours(0,0,0,0);
     const byDate = {};
     relevantEntries.forEach(e=>{
-      if (!byDate[e.date]) byDate[e.date] = { dr:0, cr:0 };
+      if (!byDate[e.date]) byDate[e.date] = { dr:0, cr:0, bd:{} };
       if (e.type==='income') byDate[e.date].cr += Number(e.amount);
-      else byDate[e.date].dr += Number(e.amount);
+      else {
+        byDate[e.date].dr += Number(e.amount);
+        // 同一天可能记了好几笔发奖，活动明细按活动累加
+        REWARD_ACTIVITIES.forEach(a=>{
+          const v = Number((e.breakdown||{})[a.key]) || 0;
+          if (v) byDate[e.date].bd[a.key] = (byDate[e.date].bd[a.key] || 0) + v;
+        });
+      }
     });
     const yearEnd = new Date(today.getFullYear(), 11, 31);
     let cursor = new Date(state.openingDate);
@@ -6024,8 +6388,10 @@ function UsdgoBudgetView({ addToast }) {
       const dateStr = toLocalDateStr(cursor);
       const hit = byDate[dateStr];
       let dr, cr, isActual;
+      let bdText = '';
       if (hit) {
         dr = hit.dr; cr = hit.cr; isActual = true;
+        bdText = breakdownText(hit.bd);
       } else {
         const y=cursor.getFullYear(), m=cursor.getMonth();
         const tenth = nthWorkingDayOfMonth(y,m,10);
@@ -6035,7 +6401,7 @@ function UsdgoBudgetView({ addToast }) {
         isActual = false;
       }
       bal = bal - dr + cr;
-      cashFlowRows.push({ date: dateStr, dr, cr, balance:bal, actual:isActual });
+      cashFlowRows.push({ date: dateStr, dr, cr, balance:bal, actual:isActual, bdText });
       // 不提前 break：就算余额跌到 0 以下也继续算到年底，这样才能看出年底到底是结余还是亏空
     }
     yearEndRow = cashFlowRows.length ? cashFlowRows[cashFlowRows.length-1] : { date:todayStr, balance:Number(state.openingBalance)||0 };
@@ -6043,7 +6409,7 @@ function UsdgoBudgetView({ addToast }) {
 
   return (
     <div style={{flex:1, overflowY:'auto', padding:'20px 24px'}}>
-      <div style={{maxWidth:900, margin:'0 auto'}}>
+      <div style={{maxWidth:1400, margin:'0 auto'}}>
         <div style={{fontFamily:"'Fredoka One','ZCOOL XiaoWei',cursive", fontSize:18, fontWeight:700, color:'#2D2D2D', marginBottom:4}}>💰 USDGO 活动预算</div>
         <div style={{fontSize:13, color:'#6B6B6B', marginBottom:14}}>每天录入发奖出金，自动滚动计算余额与预计花完时间</div>
 
@@ -6154,89 +6520,227 @@ function UsdgoBudgetView({ addToast }) {
           </div>
         )}
 
-        {/* 录入表单 */}
-        <div className="hl-card" style={{background:'white', borderRadius:20, padding:14, border:'2px solid #2D2D2D', boxShadow:'4px 4px 0 #2D2D2D', marginBottom:12}}>
-          <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D', marginBottom:8}}>📝 录入一笔</div>
-          <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 1fr 1.5fr auto', gap:10, alignItems:'end'}}>
-            <div>
-              <div style={{fontSize:11, color:'#6B6B6B', marginBottom:4}}>日期</div>
-              <input type="date" value={entryDate} onChange={e=>setEntryDate(e.target.value)}
-                style={{width:'100%', border:'2px solid #2D2D2D', borderRadius:16, padding:'6px 9px', fontSize:13, fontFamily:'inherit', outline:'none', boxSizing:'border-box'}}/>
-            </div>
-            <div>
-              <div style={{fontSize:11, color:'#6B6B6B', marginBottom:4}}>类型</div>
-              <div style={{display:'flex', gap:4}}>
-                <button onClick={()=>setEntryType('expense')} style={{flex:1, fontSize:12, padding:'7px 0', borderRadius:14, cursor:'pointer', fontWeight:entryType==='expense'?700:400,
-                  border:'2px solid #2D2D2D', background:entryType==='expense'?'#F7C8D4':'white', color:'#2D2D2D'}}>发奖(出)</button>
-                <button onClick={()=>setEntryType('income')} style={{flex:1, fontSize:12, padding:'7px 0', borderRadius:14, cursor:'pointer', fontWeight:entryType==='income'?700:400,
-                  border:'2px solid #2D2D2D', background:entryType==='income'?'#A8E6CF':'white', color:'#2D2D2D'}}>分润(入)</button>
-              </div>
-            </div>
-            <div>
-              <div style={{fontSize:11, color:'#6B6B6B', marginBottom:4}}>金额</div>
-              <input type="number" value={entryAmount} onChange={e=>setEntryAmount(e.target.value)} placeholder="0.00"
-                style={{width:'100%', border:'2px solid #2D2D2D', borderRadius:16, padding:'6px 9px', fontSize:13, fontFamily:'inherit', outline:'none', boxSizing:'border-box'}}/>
-            </div>
-            <div>
-              <div style={{fontSize:11, color:'#6B6B6B', marginBottom:4}}>备注（可选）</div>
-              <input value={entryNote} onChange={e=>setEntryNote(e.target.value)} placeholder="如：8月分润 / 当日发奖"
-                style={{width:'100%', border:'2px solid #2D2D2D', borderRadius:16, padding:'6px 9px', fontSize:13, fontFamily:'inherit', outline:'none', boxSizing:'border-box'}}/>
-            </div>
-            <button onClick={addEntry} style={{background:'#7ECDC0', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:16, padding:'8px 18px', fontSize:13, fontWeight:700, cursor:'pointer', whiteSpace:'nowrap', boxShadow:'3px 3px 0 #2D2D2D'}}>+ 添加</button>
-          </div>
-          <button onClick={()=>setShowBulkImport(v=>!v)} style={{marginTop:10, fontSize:11, color:'#2D2D2D', background:'none', border:'none', cursor:'pointer', textDecoration:'underline'}}>
-            {showBulkImport?'收起批量导入':'📋 批量导入（比如从 Excel 粘贴历史数据）'}
-          </button>
-          {showBulkImport && (
-            <div style={{marginTop:10}}>
-              <div style={{fontSize:11, color:'#6B6B6B', marginBottom:6, lineHeight:1.6}}>
-                <strong style={{color:'#2D2D2D'}}>推荐：</strong>直接在 Excel 里选中「日期、Balance、DR、CR」这几列（带表头一起选），复制、粘贴到下面框里，会自动识别、自动核对每天的 Balance 对不对。<br/>
-                也支持手动输入，每行一条，格式：<code style={{background:'#F5F0E6', padding:'1px 5px', borderRadius:12}}>日期,类型,金额,备注(可选)</code>　类型写 expense/发奖/出 或 income/分润/入 都行，例如：<br/>
-                <code style={{background:'#F5F0E6', padding:'1px 5px', borderRadius:12}}>2026-09-17,发奖,1900</code>　　<code style={{background:'#F5F0E6', padding:'1px 5px', borderRadius:12}}>2026-09-23,分润,48548,9月分润</code>
-              </div>
-              <textarea value={bulkText} onChange={e=>setBulkText(e.target.value)} rows={6}
-                placeholder={'直接从 Excel 粘贴，例如：\n日期\tBalance\tDR\tCR\n2026-09-17\t20306.31\t1900\t0\n\n或者手动输入：\n2026-09-17,发奖,1900\n2026-09-23,分润,48548,9月分润'}
-                style={{width:'100%', border:'2px solid #2D2D2D', borderRadius:16, padding:'7px 9px', fontSize:12, fontFamily:'monospace', outline:'none', resize:'vertical', boxSizing:'border-box'}}/>
-              <button onClick={bulkImport} style={{marginTop:8, background:'#FDE68A', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:16, padding:'6px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>批量导入</button>
-              {reconcileWarnings.length>0 && (
-                <div style={{marginTop:10, background:'#F7C8D4', border:'2px solid #2D2D2D', borderRadius:16, padding:'8px 11px'}}>
-                  <div style={{fontSize:12, fontWeight:700, color:'#2D2D2D', marginBottom:6}}>⚠️ 导入的数据里，有 {reconcileWarnings.length} 天跟你表里的 Balance 对不上：</div>
-                  <div style={{display:'flex', flexDirection:'column', gap:4, maxHeight:160, overflowY:'auto'}}>
-                    {reconcileWarnings.map((w,i)=>(<div key={i} style={{fontSize:11, color:'#2D2D2D'}}>{w}</div>))}
-                  </div>
-                  <div style={{fontSize:11, color:'#2D2D2D', marginTop:6}}>常见原因：「期初余额」或「期初日期」设的跟这份数据的起点不一致，或者中间有漏记/记重的一笔。可以先检查上面的期初设置。</div>
-                  <button onClick={()=>setReconcileWarnings([])} style={{marginTop:6, fontSize:11, color:'#2D2D2D', background:'none', border:'none', cursor:'pointer', textDecoration:'underline'}}>知道了，关闭提示</button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
         {/* 年底结余/亏空 一眼看结果（只按维持现状推算，不含卡活动上线预估） */}
         <div style={{background: yearEndRow.balance>=0 ? '#A8E6CF' : '#F7C8D4', borderRadius:20, padding:'11px 15px', marginBottom:12, display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8}}>
           <div style={{fontSize:12, fontWeight:700, color:'#2D2D2D'}}>
             📅 预计到 {yearEndDateStr}（维持现状：近14天日均发奖 {fmtMoney(avgBurn)} + 每月10号工作日 {fmtMoney(state.monthlyIncome)} 分润）
+            {!Number(state.monthlyIncome) && (
+              <div style={{fontSize:11, fontWeight:400, marginTop:3}}>
+                ⚠ 每月分润现在是 0，所以这个预测里只有支出没有收入。去上面「⚙ 设置」把分润金额填回去（之前是 48,548）。
+              </div>
+            )}
           </div>
           <div style={{fontFamily:"'Fredoka One','ZCOOL XiaoWei',cursive", fontSize:20, fontWeight:700, color:'#2D2D2D'}}>
             {yearEndRow.balance>=0 ? '年底结余 ' : '年底亏空 '}{fmtMoney(Math.abs(yearEndRow.balance))} USDGO
           </div>
         </div>
 
-        {/* 现金流水表：实际历史 + 未来预测到年底，一条连续的流水（不含卡活动上线预估的假设数字） */}
-        <div className="hl-card" style={{background:'white', borderRadius:20, overflow:'hidden', border:'2px solid #2D2D2D', boxShadow:'4px 4px 0 #2D2D2D', marginBottom:12}}>
-          <div style={{padding:'10px 14px', borderBottom:'2px solid #2D2D2D', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:6}}>
-            <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D'}}>📊 现金流水表（维持现状 · 实际 + 预测到 {yearEndDateStr}）</div>
-            <div style={{fontSize:11, color:'#6B6B6B'}}>预测：日均发奖 {fmtMoney(avgBurn)}，每月第10个工作日 +{fmtMoney(state.monthlyIncome)}</div>
+        {cloudDown && (
+          <div style={{background:'#F7C8D4', border:'3px solid #2D2D2D', borderRadius:16, padding:'10px 14px', marginBottom:12, boxShadow:'4px 4px 0 #2D2D2D'}}>
+            <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D', marginBottom:4}}>⚠ 云端没读到预算数据，现在显示的是本机副本</div>
+            <div style={{fontSize:12, color:'#2D2D2D', lineHeight:1.7}}>
+              为了不把云端整本账覆盖掉，云端写入已经锁住——现在改的只存本机。<br/>
+              <span style={{color:'#6B6B6B'}}>错误信息：{String(cloudDown)}</span>
+            </div>
+            <div style={{display:'flex', gap:8, marginTop:8}}>
+              <button className="btn" onClick={reloadBudget} style={{background:'#A8E6CF', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>↻ 重新连接</button>
+              <button className="btn" onClick={()=>setShowBackups(v=>!v)} style={{background:'#FFFFFF', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>🗄 本机备份（{loadBackups(BUDGET_BACKUP_KEY).length}）</button>
+            </div>
           </div>
-          <div style={{maxHeight:420, overflowY:'auto'}}>
-            <table style={{width:'100%', borderCollapse:'collapse', fontSize:13}}>
+        )}
+
+        {cloudEmptyWarn && (
+          <div style={{background:'#FDE68A', border:'3px solid #2D2D2D', borderRadius:16, padding:'10px 14px', marginBottom:12, boxShadow:'4px 4px 0 #2D2D2D'}}>
+            <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D'}}>⚠ 云端那份是空的，本机还有 {cloudEmptyWarn} 条，现在显示的是本机这份</div>
+            <div style={{fontSize:12, color:'#2D2D2D', marginTop:4}}>确认没问题后，随便改一笔就会把这份传回云端。</div>
+          </div>
+        )}
+
+        <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:12, alignItems:'center'}}>
+          <button className="btn" onClick={()=>{
+            const ok = downloadJSON('USDGO预算备份_' + toLocalDateStr(new Date()) + '.json',
+              { exportedAt:new Date().toISOString(), state, backups: loadBackups(BUDGET_BACKUP_KEY) });
+            addToast && addToast(ok ? '✅ 已导出成文件' : '❌ 导出失败');
+          }} style={{background:'#A8E6CF', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>⬇ 导出成文件</button>
+          <label style={{background:'#A8D8F0', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>
+            ⬆ 从文件导入
+            <input type="file" accept="application/json,.json" style={{display:'none'}} onChange={e=>{
+              const f = e.target.files && e.target.files[0]; if (!f) return;
+              const rd = new FileReader();
+              rd.onload = () => {
+                try {
+                  const j = JSON.parse(String(rd.result));
+                  const st = j && j.state ? j.state : j;
+                  if (!st || !Array.isArray(st.entries)) { addToast && addToast('❌ 文件里没有预算数据'); return; }
+                  if (!window.confirm('导入 ' + budgetCount(st) + ' 条记录，覆盖当前内容？当前内容会先备份。')) return;
+                  pushBackup(BUDGET_BACKUP_KEY, state, '导入前', budgetCount(state));
+                  persist({ ...USDGO_DEFAULT_STATE, ...st });
+                  addToast && addToast('✅ 已导入');
+                } catch (err) { addToast && addToast('❌ 读不了：' + String(err.message||err)); }
+              };
+              rd.readAsText(f); e.target.value = '';
+            }}/>
+          </label>
+          <button className="btn" onClick={()=>setShowBackups(v=>!v)} style={{background: showBackups?'#FDE68A':'white', color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D'}}>🗄 备份 {loadBackups(BUDGET_BACKUP_KEY).length}</button>
+          <span style={{fontSize:11, color:'#6B6B6B'}}>两本账会一起导出 / 一起恢复</span>
+        </div>
+
+        {showBackups && (
+          <div style={{background:'white', border:'3px solid #2D2D2D', borderRadius:16, padding:'10px 14px', marginBottom:12, boxShadow:'4px 4px 0 #2D2D2D'}}>
+            <div style={{fontSize:13, fontWeight:700, marginBottom:6}}>本机备份（最近 10 份）</div>
+            {loadBackups(BUDGET_BACKUP_KEY).length === 0
+              ? <div style={{fontSize:12, color:'#6B6B6B'}}>这台电脑上还没有备份。</div>
+              : loadBackups(BUDGET_BACKUP_KEY).map((b,i)=>(
+                <div key={i} style={{display:'flex', alignItems:'center', gap:10, padding:'5px 0', borderBottom:'2px solid #F5F0E6'}}>
+                  <span style={{fontSize:12, fontWeight:600}}>{new Date(b.ts).toLocaleString('zh-CN')}</span>
+                  <span style={{fontSize:11, color:'#6B6B6B'}}>{b.why} · {b.n} 条</span>
+                  <div style={{flex:1}}/>
+                  <button className="btn" onClick={()=>{
+                    if (!window.confirm('用这份备份覆盖当前内容？当前内容会先备份。')) return;
+                    pushBackup(BUDGET_BACKUP_KEY, state, '恢复前', budgetCount(state));
+                    persist({ ...USDGO_DEFAULT_STATE, ...(b.state || {}) });
+                    addToast && addToast('✅ 已恢复');
+                  }} style={{background:'#A8D8F0', color:'#2D2D2D', border:'2px solid #2D2D2D', borderRadius:50, padding:'2px 12px', fontSize:11, fontWeight:700, cursor:'pointer'}}>恢复这份</button>
+                </div>
+              ))}
+          </div>
+        )}
+
+        {/* 两本账并排：左边主预算（含预测），右边卡活动（只记实际）*/}
+        <div style={{display:'flex', gap:12, alignItems:'flex-start', flexWrap:'wrap', marginBottom:12}}>
+        <div className="hl-card" style={{flex:'1 1 460px', minWidth:340, background:'white', borderRadius:20, overflow:'hidden', border:'2px solid #2D2D2D', boxShadow:'4px 4px 0 #2D2D2D', display:'flex', flexDirection:'column'}}>
+          <div style={{padding:'10px 14px', borderBottom:'2px solid #2D2D2D', background:'#A8D8F0'}}>
+            <div style={{fontSize:13, fontWeight:700, color:'#2D2D2D'}}>📊 主预算流水</div>
+            <div style={{fontSize:11, color:'#2D2D2D', marginTop:2}}>
+              实际 + 预测到 {yearEndDateStr}；预测用近14天日均发奖 {fmtMoney(avgBurn)}、每月第10个工作日 +{fmtMoney(state.monthlyIncome)}
+            </div>
+          </div>
+          <div style={{display:'flex', gap:8, padding:'8px 12px', borderBottom:'2px solid #F5F0E6', flexWrap:'wrap'}}>
+            <div style={{flex:'1 1 110px'}}>
+              <div style={{fontSize:10, color:'#6B6B6B'}}>当前余额</div>
+              <div style={{fontSize:15, fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(balance)}</div>
+            </div>
+            <div style={{flex:'1 1 110px'}}>
+              <div style={{fontSize:10, color:'#6B6B6B'}}>近14天日均发奖</div>
+              <div style={{fontSize:15, fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(avgBurn)}</div>
+            </div>
+            <div style={{flex:'1 1 110px'}}>
+              <div style={{fontSize:10, color:'#6B6B6B'}}>{yearEndRow.balance>=0 ? '年底结余' : '年底亏空'}</div>
+              <div style={{fontSize:15, fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(Math.abs(yearEndRow.balance))}</div>
+            </div>
+          </div>
+
+          {/* 按活动看发奖去向：三个活动加起来就是主预算的发奖 */}
+          <div style={{display:'flex', gap:8, padding:'8px 12px', borderBottom:'2px solid #F5F0E6', flexWrap:'wrap', background:'#F5F0E6'}}>
+            {REWARD_ACTIVITIES.map(a => {
+              const tot = relevantEntries.filter(e=>e.type==='expense')
+                .reduce((s,e)=> s + (Number((e.breakdown||{})[a.key]) || 0), 0);
+              return (
+                <div key={a.key} style={{flex:'1 1 100px'}}>
+                  <div style={{fontSize:10, color:'#6B6B6B'}}>{a.label}累计</div>
+                  <div style={{fontSize:14, fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(tot)}</div>
+                </div>
+              );
+            })}
+            {(() => {
+              const tot = relevantEntries.filter(e=>e.type==='expense').reduce((s,e)=>s+(Number(e.amount)||0),0);
+              const split = relevantEntries.filter(e=>e.type==='expense').reduce((s,e)=>s+sumBreakdown(e.breakdown),0);
+              const rest = tot - split;
+              return rest > 0.000001 ? (
+                <div style={{flex:'1 1 100px'}} title="这部分发奖是在拆活动之前记的，没有活动明细">
+                  <div style={{fontSize:10, color:'#6B6B6B'}}>未分活动</div>
+                  <div style={{fontSize:14, fontWeight:700, color:'#2D2D2D'}}>{fmtMoney(rest)}</div>
+                </div>
+              ) : null;
+            })()}
+          </div>
+
+          {/* 录入：第一行是日期/类型/备注/按钮，发奖的活动明细单独一行，不跟它们挤 */}
+          <div style={{padding:'8px 12px', borderBottom:'2px solid #F5F0E6'}}>
+            <div style={{display:'flex', gap:6, flexWrap:'wrap', alignItems:'center'}}>
+              <input type="date" value={entryDate} onChange={e=>setEntryDate(e.target.value)}
+                style={{border:'2px solid #2D2D2D', borderRadius:12, padding:'4px 8px', fontSize:12, fontFamily:'inherit', outline:'none', width:146, boxSizing:'border-box'}}/>
+              <div style={{display:'flex', gap:4}}>
+                <button onClick={()=>setEntryType('expense')} style={{fontSize:12, padding:'4px 10px', borderRadius:12, cursor:'pointer', fontWeight:entryType==='expense'?700:400,
+                  border:'2px solid #2D2D2D', background:entryType==='expense'?'#F7C8D4':'white', color:'#2D2D2D', whiteSpace:'nowrap'}}>发奖(出)</button>
+                <button onClick={()=>setEntryType('income')} style={{fontSize:12, padding:'4px 10px', borderRadius:12, cursor:'pointer', fontWeight:entryType==='income'?700:400,
+                  border:'2px solid #2D2D2D', background:entryType==='income'?'#A8E6CF':'white', color:'#2D2D2D', whiteSpace:'nowrap'}}>分润(入)</button>
+              </div>
+              {entryType === 'income' && (
+                <input type="number" value={entryAmount} onChange={e=>setEntryAmount(e.target.value)} placeholder="金额"
+                  style={{border:'2px solid #2D2D2D', borderRadius:12, padding:'4px 8px', fontSize:12, fontFamily:'inherit', outline:'none', width:120, boxSizing:'border-box'}}/>
+              )}
+              <input value={entryNote} onChange={e=>setEntryNote(e.target.value)} placeholder="备注"
+                style={{border:'2px solid #2D2D2D', borderRadius:12, padding:'4px 8px', fontSize:12, fontFamily:'inherit', outline:'none', flex:1, minWidth:90, boxSizing:'border-box'}}/>
+              <button className="btn" onClick={addEntry} style={{background:'#A8E6CF', color:'#2D2D2D', border:'2px solid #2D2D2D',
+                borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', whiteSpace:'nowrap'}}>+ 记一笔</button>
+            </div>
+
+            {entryType === 'expense' && (
+              <div style={{display:'flex', gap:10, alignItems:'flex-end', marginTop:8, flexWrap:'wrap',
+                background:'#F5F0E6', border:'2px solid #2D2D2D', borderRadius:14, padding:'7px 10px'}}>
+                {REWARD_ACTIVITIES.map(a => (
+                  <div key={a.key}>
+                    <div style={{fontSize:10, color:'#6B6B6B', marginBottom:2, whiteSpace:'nowrap'}}>{a.label}</div>
+                    <input type="number" value={actAmounts[a.key] || ''} placeholder="0"
+                      onChange={e=>setActAmounts(p=>({ ...p, [a.key]: e.target.value }))}
+                      style={{border:'2px solid #2D2D2D', borderRadius:12, padding:'4px 8px', fontSize:12, fontFamily:'inherit', outline:'none', width:104, boxSizing:'border-box'}}/>
+                  </div>
+                ))}
+                <div style={{paddingBottom:2}}>
+                  <div style={{fontSize:10, color:'#6B6B6B', marginBottom:2, whiteSpace:'nowrap'}}>合计（自动）</div>
+                  <div style={{fontSize:14, fontWeight:700, color:'#2D2D2D', whiteSpace:'nowrap'}}>
+                    {fmtMoney(sumBreakdown({ newUser: parseFloat(actAmounts.newUser)||0, vip: parseFloat(actAmounts.vip)||0, inst: parseFloat(actAmounts.inst)||0 }))}
+                  </div>
+                </div>
+                <div style={{flex:1, minWidth:120, fontSize:10, color:'#6B6B6B', paddingBottom:4, lineHeight:1.5}}>
+                  三个活动加起来 = 当天主预算的发奖，存成一条记录
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={{padding:'6px 12px', borderBottom:'2px solid #F5F0E6'}}>
+            <span onClick={()=>setShowBulkImport(v=>!v)} style={{fontSize:11, color:'#2D2D2D', cursor:'pointer', textDecoration:'underline'}}>
+              {showBulkImport ? '收起' : '📋 从 Excel 粘贴（日期+Balance+DR+CR，或者 日期+新客+VIP+机构 三个活动列）'}
+            </span>
+            {showBulkImport && (
+              <div style={{marginTop:6}}>
+                <textarea value={bulkText} onChange={e=>setBulkText(e.target.value)} rows={5}
+                  placeholder={'按活动贴（推荐）：\n日期\t新客活动\tVIP活动\t机构活动\n2026-12-11\t1200\t800\t300\n\n或者贴原来的流水：\n日期\tBalance\tDR\tCR\n2026-09-17\t20306.31\t1900\t0'}
+                  style={{width:'100%', border:'2px solid #2D2D2D', borderRadius:12, padding:'6px 9px', fontSize:12, fontFamily:'monospace', outline:'none', resize:'vertical', boxSizing:'border-box', lineHeight:1.5}}/>
+                <button className="btn" onClick={bulkImport} style={{marginTop:6, background:'#FDE68A', color:'#2D2D2D',
+                  border:'2px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer'}}>导入</button>
+              </div>
+            )}
+            {reconcileWarnings.length>0 && (
+              <div style={{marginTop:6, background:'#F7C8D4', border:'2px solid #2D2D2D', borderRadius:12, padding:'6px 9px'}}>
+                <div style={{fontSize:11, fontWeight:700, color:'#2D2D2D', marginBottom:3}}>⚠ 有 {reconcileWarnings.length} 天跟你表里的 Balance 对不上：</div>
+                <div style={{display:'flex', flexDirection:'column', gap:2, maxHeight:140, overflowY:'auto'}}>
+                  {reconcileWarnings.map((w,i)=>(<div key={i} style={{fontSize:10, color:'#2D2D2D', lineHeight:1.6}}>{w}</div>))}
+                </div>
+                <div style={{fontSize:10, color:'#2D2D2D', marginTop:4}}>常见原因：期初余额/期初日期跟这份数据的起点对不上，或者中间漏记、记重了一笔。</div>
+                <span onClick={()=>setReconcileWarnings([])} style={{fontSize:10, color:'#6B6B6B', cursor:'pointer', textDecoration:'underline'}}>知道了</span>
+              </div>
+            )}
+          </div>
+
+          <div style={{padding:'6px 12px', borderBottom:'2px solid #F5F0E6', fontSize:11, color:'#6B6B6B'}}>
+            期初 {state.openingDate} · {fmtMoney(state.openingBalance)}　·　每月分润 {fmtMoney(state.monthlyIncome)}
+            <span onClick={()=>setShowSettings(v=>!v)} style={{marginLeft:8, color:'#2D2D2D', textDecoration:'underline', cursor:'pointer'}}>改</span>
+          </div>
+          <div style={{flex:1, maxHeight:460, overflowY:'auto', overflowX:'auto'}}>
+            <table style={{width:'100%', borderCollapse:'collapse', fontSize:13, tableLayout:'fixed'}}>
+              <colgroup>
+                <col style={{width:104}}/><col style={{width:52}}/><col/><col/><col style={{width:112}}/>
+              </colgroup>
               <thead>
                 <tr style={{background:'#FDE68A'}}>
-                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 14px', textAlign:'left', color:'#2D2D2D', fontWeight:600, fontSize:11}}>日期</th>
-                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 14px', textAlign:'center', color:'#2D2D2D', fontWeight:600, fontSize:11}}>状态</th>
-                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 14px', textAlign:'right', color:'#2D2D2D', fontWeight:600, fontSize:11}}>DR 支出</th>
-                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 14px', textAlign:'right', color:'#2D2D2D', fontWeight:600, fontSize:11}}>CR 收入</th>
-                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 14px', textAlign:'right', color:'#2D2D2D', fontWeight:600, fontSize:11}}>Balance</th>
+                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 10px', textAlign:'left', color:'#2D2D2D', fontWeight:600, fontSize:11, whiteSpace:'nowrap'}}>日期</th>
+                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 4px', textAlign:'center', color:'#2D2D2D', fontWeight:600, fontSize:11, whiteSpace:'nowrap'}}>状态</th>
+                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 10px', textAlign:'right', color:'#2D2D2D', fontWeight:600, fontSize:11, whiteSpace:'nowrap'}}>DR 支出</th>
+                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 10px', textAlign:'right', color:'#2D2D2D', fontWeight:600, fontSize:11, whiteSpace:'nowrap'}}>CR 收入</th>
+                  <th style={{position:'sticky', top:0, background:'#FDE68A', padding:'7px 10px', textAlign:'right', color:'#2D2D2D', fontWeight:600, fontSize:11, whiteSpace:'nowrap'}}>Balance</th>
                 </tr>
               </thead>
               <tbody>
@@ -6251,19 +6755,20 @@ function UsdgoBudgetView({ addToast }) {
                       <td style={{padding:'6px 14px', color:'#2D2D2D', fontWeight:isToday?700:400, whiteSpace:'nowrap'}}>
                         {r.date}{isToday ? ' · 今天' : ''}
                       </td>
-                      <td style={{padding:'6px 14px', textAlign:'center'}}>
-                        <span style={{fontSize:10, fontWeight:700, padding:'2px 7px', borderRadius:99,
-                          background:r.actual?'#F5F0E6':'#FDE68A', color:'#2D2D2D'}}>
+                      <td style={{padding:'6px 4px', textAlign:'center'}}>
+                        <span style={{fontSize:10, fontWeight:700, padding:'2px 6px', borderRadius:99, whiteSpace:'nowrap',
+                          display:'inline-block', background:r.actual?'#F5F0E6':'#FDE68A', color:'#2D2D2D'}}>
                           {r.actual?'实际':'预测'}
                         </span>
                       </td>
-                      <td style={{padding:'6px 14px', textAlign:'right', color: r.dr>0?'#2D2D2D':'#6B6B6B'}}>
+                      <td title={r.bdText || ''} style={{padding:'6px 10px', textAlign:'right', whiteSpace:'nowrap', color: r.dr>0?'#2D2D2D':'#6B6B6B'}}>
                         {r.dr>0 ? '-'+fmtMoney(r.dr) : '—'}
+                        {r.bdText ? <span style={{fontSize:9, color:'#6B6B6B', marginLeft:4}}>ⓘ</span> : null}
                       </td>
-                      <td style={{padding:'6px 14px', textAlign:'right', color: r.cr>0?'#2D2D2D':'#6B6B6B', fontWeight:r.cr>0?700:400}}>
+                      <td style={{padding:'6px 10px', textAlign:'right', whiteSpace:'nowrap', color: r.cr>0?'#2D2D2D':'#6B6B6B', fontWeight:r.cr>0?700:400}}>
                         {r.cr>0 ? '+'+fmtMoney(r.cr) : '—'}
                       </td>
-                      <td style={{padding:'6px 14px', textAlign:'right', fontWeight:700, color:'#2D2D2D'}}>
+                      <td style={{padding:'6px 10px', textAlign:'right', whiteSpace:'nowrap', fontWeight:700, color:'#2D2D2D'}}>
                         {fmtMoney(r.balance)}
                       </td>
                     </tr>
@@ -6272,6 +6777,9 @@ function UsdgoBudgetView({ addToast }) {
               </tbody>
             </table>
           </div>
+        </div>
+
+        <CardBudgetLedger card={state.card} onChange={(nc)=>persist({ ...state, card: nc })} addToast={addToast}/>
         </div>
 
         {/* 历史记录 */}
@@ -6540,6 +7048,184 @@ async function generateAIWeekly(digest) {
   return j.text;
 }
 
+// 流程查询器：选站点 × 产品 × 币种类型，看完整步骤 / 按人反查。
+// 数据是当场调 buildChecklist 算的，所以改了流程这里立刻跟着变，不存快照。
+const FINDER_PHASES = ['前置确认','业务评估','合规/VAAP','执行配置','正式上线'];
+const FINDER_PHASE_BG = {'前置确认':'#FDE68A','业务评估':'#A8D8F0','合规/VAAP':'#D4A5E8','执行配置':'#A8E6CF','正式上线':'#FFCBA4'};
+// 把"张三 / 李四 → 王五"这种拆成一个个人，用来做按人反查
+function splitOwners(s) {
+  return String(s || '').split(/[\/、\n]|→|，|,/).map(x => x.trim())
+    .filter(x => x && x.length < 40 && !/^[—\-]+$/.test(x));
+}
+
+function FinderStepRow({ s, idx, q }) {
+  const [open, setOpen] = useState(false);
+  const hit = (t) => {
+    const txt = String(t || '');
+    if (!q) return txt;
+    const i = txt.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return txt;
+    return (<>{txt.slice(0,i)}<mark style={{background:'#FDE68A'}}>{txt.slice(i,i+q.length)}</mark>{txt.slice(i+q.length)}</>);
+  };
+  return (
+    <div className="hl-row" style={{display:'flex', gap:10, padding:'9px 14px', borderBottom:'2px solid #F5F0E6', alignItems:'flex-start'}}>
+      <span style={{flex:'none', width:24, height:24, borderRadius:50, border:'2px solid #2D2D2D', background:'#F5F0E6',
+        fontSize:11, fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center', marginTop:1}}>{idx}</span>
+      <div style={{flex:1, minWidth:0}}>
+        <div style={{fontSize:14, fontWeight:600, color:'#2D2D2D', marginBottom:3}}>
+          {s.critical ? <span style={{color:'#B4453C', marginRight:4}}>●</span> : null}{hit(s.task)}
+        </div>
+        <div style={{display:'flex', gap:8, flexWrap:'wrap', alignItems:'center', fontSize:11}}>
+          {s.contact && <span style={{background:'#A8E6CF', border:'2px solid #2D2D2D', borderRadius:50, padding:'0 8px', fontWeight:700, color:'#2D2D2D'}}>{hit(s.contact)}</span>}
+          {s.time && <span style={{background:'#FFCBA4', border:'2px solid #2D2D2D', borderRadius:50, padding:'0 8px', fontWeight:700, color:'#2D2D2D'}}>{s.time}</span>}
+          {s.owner && <span style={{color:'#6B6B6B'}}>{s.owner}</span>}
+        </div>
+        {s.note ? (
+          <>
+            <span onClick={()=>setOpen(v=>!v)} style={{fontSize:11, color:'#6B6B6B', cursor:'pointer', textDecoration:'underline', display:'inline-block', marginTop:4}}>
+              {open ? '收起说明' : '展开说明'}
+            </span>
+            {open && <div style={{fontSize:12, color:'#2D2D2D', background:'#F5F0E6', border:'2px solid #E8E0D0',
+              borderRadius:12, padding:'7px 10px', marginTop:5, whiteSpace:'pre-wrap', lineHeight:1.7}}>{s.note}</div>}
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function FlowFinderView() {
+  const [site, setSite] = useState('HK');
+  const [prod, setProd] = useState('Orderbook');
+  const [tt, setTt] = useState('subtoken');
+  const [view, setView] = useState('flow');
+  const [q, setQ] = useState('');
+  const [person, setPerson] = useState('');
+
+  const build = (st, pd, t) => { try { return buildChecklist(st, pd, t, {}) || []; } catch (e) { return []; } };
+  const steps = build(site, prod, tt);
+  const has = (st, pd, t) => build(st, pd, t).length > 0;
+
+  // 换站点后如果当前产品没有流程，自动跳到第一个有流程的
+  useEffect(() => {
+    if (has(site, prod, tt)) return;
+    const first = PRODUCTS.find(p => has(site, p.id, tt));
+    if (first) setProd(first.id);
+  }, [site, tt]);
+
+  const matched = steps.filter(s => !q ||
+    (s.task + ' ' + s.contact + ' ' + s.owner + ' ' + s.time + ' ' + s.note).toLowerCase().includes(q.toLowerCase()));
+
+  const idx = {};
+  steps.forEach(s => {
+    const names = splitOwners(s.contact);
+    (names.length ? names : ['（未指定）']).forEach(n => { (idx[n] = idx[n] || []).push(s); });
+  });
+  const names = Object.keys(idx).sort((a,b) => idx[b].length - idx[a].length);
+
+  const chip = (on) => ({ border:'2px solid #2D2D2D', borderRadius:50, padding:'4px 12px', fontSize:13, cursor:'pointer',
+    background: on ? '#FDE68A' : 'white', color:'#2D2D2D', fontWeight: on ? 700 : 400, fontFamily:'inherit',
+    boxShadow: on ? '2px 2px 0 #2D2D2D' : 'none', whiteSpace:'nowrap', marginRight:6, marginBottom:6 });
+  const card = { background:'white', border:'3px solid #2D2D2D', borderRadius:20, boxShadow:'4px 4px 0 #2D2D2D', marginBottom:12, overflow:'hidden' };
+
+  return (
+    <div style={{flex:1, overflowY:'auto', padding:'16px 20px'}}>
+      <div style={{maxWidth:1080, margin:'0 auto'}}>
+        <div style={{fontFamily:"'Fredoka One','ZCOOL XiaoWei',cursive", fontSize:18, color:'#2D2D2D', marginBottom:4}}>🔎 流程查询器</div>
+        <div style={{fontSize:13, color:'#6B6B6B', marginBottom:12}}>
+          选站点和产品类型，看完整步骤、每步找谁、什么时候做。<span style={{color:'#B4453C'}}>●</span> 是关键步骤（漏了会卡住后面）。
+          和上币记录里的清单同一份数据，改了流程这里立刻跟着变。
+        </div>
+
+        <div style={{...card, padding:'12px 14px'}}>
+          <div style={{display:'flex', alignItems:'flex-start', marginBottom:4}}>
+            <span style={{fontSize:11, color:'#6B6B6B', width:50, flex:'none', paddingTop:6}}>站点</span>
+            <div>{SITES.map(s => <button key={s.id} onClick={()=>{setSite(s.id); setPerson('');}} style={chip(site===s.id)}>{s.icon} {s.label}</button>)}</div>
+          </div>
+          <div style={{display:'flex', alignItems:'flex-start', marginBottom:4}}>
+            <span style={{fontSize:11, color:'#6B6B6B', width:50, flex:'none', paddingTop:6}}>产品</span>
+            <div>{PRODUCTS.map(p => {
+              const ok = has(site, p.id, tt);
+              return <button key={p.id} disabled={!ok} onClick={()=>{setProd(p.id); setPerson('');}}
+                title={ok ? '' : '这个站点没有这个产品的流程'}
+                style={{...chip(prod===p.id), opacity: ok ? 1 : 0.3, cursor: ok ? 'pointer' : 'not-allowed'}}>{p.icon} {p.label}</button>;
+            })}</div>
+          </div>
+          <div style={{display:'flex', alignItems:'flex-start', marginBottom:4}}>
+            <span style={{fontSize:11, color:'#6B6B6B', width:50, flex:'none', paddingTop:6}}>币种</span>
+            <div>
+              <button onClick={()=>setTt('subtoken')} style={chip(tt==='subtoken')}>🪙 子代币</button>
+              <button onClick={()=>setTt('newchain')} style={chip(tt==='newchain')}>⛓️ 新链</button>
+            </div>
+          </div>
+          <div style={{display:'flex', alignItems:'center', gap:8}}>
+            <span style={{fontSize:11, color:'#6B6B6B', width:50, flex:'none'}}>搜索</span>
+            <input value={q} onChange={e=>setQ(e.target.value)} placeholder="搜步骤、人名、团队…"
+              style={{border:'2px solid #2D2D2D', borderRadius:50, padding:'5px 14px', fontSize:13, fontFamily:'inherit', outline:'none', width:260, color:'#2D2D2D'}}/>
+            <span style={{fontSize:12, color:'#6B6B6B'}}>
+              {steps.length ? ('共 ' + steps.length + ' 步' + (q ? '，匹配 ' + matched.length : '')) : '这个组合没有流程'}
+            </span>
+          </div>
+        </div>
+
+        <div style={card}>
+          <div style={{display:'flex', borderBottom:'3px solid #2D2D2D'}}>
+            {[['flow','📋 按流程看'],['people','👤 按人看（这事找谁）']].map(([k,t]) => (
+              <button key={k} onClick={()=>setView(k)} style={{flex:1, border:'none', borderRight: k==='flow' ? '3px solid #2D2D2D' : 'none',
+                padding:'9px 6px', fontSize:13, cursor:'pointer', fontFamily:'inherit', color:'#2D2D2D',
+                background: view===k ? '#FDE68A' : '#F5F0E6', fontWeight: view===k ? 700 : 400}}>{t}</button>
+            ))}
+          </div>
+
+          {view === 'flow' ? (
+            matched.length === 0
+              ? <div style={{padding:'40px 0', textAlign:'center', color:'#6B6B6B', fontSize:13}}>没有匹配的步骤</div>
+              : (() => { let n = 0; return FINDER_PHASES.map(p => {
+                  const ps = matched.filter(s => s.phase === p);
+                  if (!ps.length) return null;
+                  return (
+                    <div key={p}>
+                      <div style={{background:FINDER_PHASE_BG[p], borderBottom:'2px solid #2D2D2D', padding:'7px 14px',
+                        display:'flex', alignItems:'center', gap:8, fontWeight:700, fontSize:13, color:'#2D2D2D'}}>
+                        <span>{p}</span>
+                        <span style={{fontSize:11, background:'white', border:'2px solid #2D2D2D', borderRadius:50, padding:'0 8px'}}>{ps.length} 步</span>
+                      </div>
+                      {ps.map(s => { n++; return <FinderStepRow key={s.id} s={s} idx={n} q={q}/>; })}
+                    </div>
+                  );
+                }); })()
+          ) : (
+            <>
+              <div style={{padding:'12px 14px', borderBottom:'2px solid #F5F0E6'}}>
+                <div style={{fontSize:12, color:'#6B6B6B', marginBottom:7}}>
+                  这个组合牵涉 {names.length} 个人，点一个看他负责哪几步。
+                </div>
+                <div>
+                  {names.map(n => (
+                    <button key={n} onClick={()=>setPerson(person===n ? '' : n)}
+                      style={{...chip(person===n), background: person===n ? '#D4A5E8' : 'white', fontSize:12, padding:'3px 11px'}}>
+                      {n} · {idx[n].length}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {person && idx[person] && (
+                <>
+                  <div style={{background:'#D4A5E8', borderBottom:'2px solid #2D2D2D', padding:'7px 14px', fontWeight:700, fontSize:13, color:'#2D2D2D'}}>
+                    {person} 负责的步骤
+                    <span style={{fontSize:11, background:'white', border:'2px solid #2D2D2D', borderRadius:50, padding:'0 8px', marginLeft:8}}>{idx[person].length}</span>
+                  </div>
+                  {idx[person].map((s,i) => <FinderStepRow key={s.id} s={s} idx={i+1} q=""/>)}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AnnTemplateView({ addToast }) {
   const [tpl, setTpl] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -6740,34 +7426,30 @@ const PARAM_SPECS = {
       { key:'decimals',  label:'链上精度 Decimals', aux:1, from:'decimals', hint:'同上' },
     ] },
     coin: { replace: [
-      { key:'coinCode',  label:'币种（编号）',  req:1, from:'',       hint:'后台自动递增的编号（上一个是 208，下一个就是 209），一般不用改，这里记一下方便对账' },
-      { key:'coinName',  label:'币种名称',      req:1, from:'symbol', hint:'简称，公告和前端都显示这个' },
-      { key:'coinFull',  label:'币种全称',      req:1, from:'name',   hint:'项目全称，如 Bitcoin' },
-      { key:'attr',      label:'币种属性',      req:1, from:'',       hint:'下拉项，常规代币选「区块链属性」' },
-      { key:'sites',     label:'支持站点',      req:1, from:'', def:'GLOBAL', hint:'GLOBAL 必选；要不要勾 EU 看这次上币范围' },
-      { key:'dispPrec',  label:'显示精度',      req:1, from:'',       hint:'前端展示用的小数位' },
-      { key:'usePrec',   label:'使用精度',             from:'',       hint:'非必填；不填跟显示精度走' },
-      { key:'coinSign',  label:'币种符号',      req:1, from:'',       hint:'展示符号，没有专属符号就填 Symbol' },
-      { key:'price',     label:'币种价格',      req:1, from:'price',  hint:'录入时的参考价（USD）；开了动态计算后会自己刷新' },
-      { key:'dynCalc',   label:'是否动态计算',  req:1, type:'bool', def:'是', from:'', hint:'默认开' },
-      { key:'showAsset', label:'是否展示资产',  req:1, type:'bool', def:'是', from:'', hint:'默认开' },
-      { key:'batchWd',   label:'是否可批量提币', req:1, type:'bool', def:'否', from:'', hint:'默认关，要开得先问风控' },
-      { key:'noKycLimit',label:'未实名提现额度', req:1, from:'',      hint:'后台这栏是置灰的，按站点统一配置，一般不用自己填' },
-      { key:'btcCoef',   label:'系数 BTC',             from:'',       hint:'非必填' },
-      { key:'sortNo',    label:'排序',          req:1, from:'',       hint:'列表里的排序号' },
-      { key:'transfer',  label:'是否支持划转',  req:1, type:'bool', def:'否', from:'', hint:'是否允许在账户之间划转' },
-      { key:'quickCoin', label:'是否是快捷币',  req:1, type:'bool', def:'否', from:'', hint:'' },
-      { key:'enabled',   label:'启用状态',      req:1, type:'bool', def:'否', from:'', hint:'⚠ 配置阶段保持关闭，开盘当天才打开' },
-      { key:'image',     label:'币种图片',      req:1, type:'file', from:'icon', hint:'image/*，单个不超过 1MB，只能传 1 个。CoinGecko 抓到的是图片链接，下载后再上传' },
-      { key:'remark',    label:'备注',                 from:'',       hint:'非必填' },
-      // 下面这些后台表单里没有，是公告 / 合规 / 风控要用的，抓一次省得再查
+      { key:'coinId',    label:'币种ID',        req:1, from:'',       hint:'后台自动递增的编号，记一下方便对账' },
+      { key:'coinName',  label:'币种名称',      req:1, from:'symbol', hint:'简称，前端和公告都显示这个' },
+      { key:'coinFull',  label:'币种全称',      req:1, from:'name',   hint:'项目全称，如 Solana' },
+      { key:'attr',      label:'币种属性',      req:1, type:'attr', def:'数币', hint:'法币 / 数币' },
+      { key:'dispPrec',  label:'显示精度',      req:1, def:'8',       hint:'前端展示小数位，默认 8' },
+      { key:'usePrec',   label:'使用精度',      req:1, from:'minDecimals', hint:'＝链上精度。多条链的话取各链合约 decimals 里最小的那个' },
+      { key:'coinSign',  label:'币种符号',      req:1, from:'symbol', hint:'没有专属符号就填 Symbol' },
+      { key:'price',     label:'币种价格',      req:1, from:'price',  hint:'录入时的参考价（USD）' },
+      { key:'dynCalc',   label:'是否动态计算',  req:1, type:'bool', def:'是', hint:'默认是' },
+      { key:'showAsset', label:'是否展示资产',  req:1, type:'bool', def:'是', hint:'默认是' },
+      { key:'batchWd',   label:'是否可批量提币', req:1, type:'bool', def:'否', hint:'默认否' },
+      { key:'noKycLimit',label:'未实名提现额度', req:1, hint:'默认留空' },
+      { key:'btcCoef',   label:'系数BTC',              hint:'默认留空' },
+      { key:'sortNo',    label:'排序',          req:1, def:'135',     hint:'默认 135' },
+      { key:'transfer',  label:'是否支持划转',  req:1, type:'bool', def:'否', hint:'默认否' },
+      { key:'quickCoin', label:'是否是快捷币',  req:1, type:'bool', def:'否', hint:'默认否' },
+      { key:'image',     label:'币种图片',      req:1, from:'icon',   hint:'logo。这里是图片链接，下载后再上传到后台' },
       { key:'cgLink',    label:'CoinGecko 链接', aux:1, from:'cgLink',     hint:'' },
       { key:'homepage',  label:'项目官网',       aux:1, from:'homepage',   hint:'公告 Learn more' },
       { key:'whitepaper',label:'白皮书',         aux:1, from:'whitepaper', hint:'公告 Learn more' },
       { key:'twitter',   label:'Twitter (X)',    aux:1, from:'twitter',    hint:'公告 Learn more' },
-      { key:'mcapRank',  label:'市值排名',       aux:1, from:'mcapRank',   hint:'商业评估和风控会看' },
+      { key:'mcapRank',  label:'市值排名',       aux:1, from:'mcapRank',   hint:'' },
       { key:'supply',    label:'流通量 / 总量',   aux:1, from:'supply',     hint:'' },
-      { key:'desc',      label:'项目简介',       aux:1, from:'desc',       hint:'公告 About 段的素材，要自己精简' },
+      { key:'desc',      label:'项目简介',       aux:1, from:'desc',       hint:'公告 About 段的素材' },
     ] },
   },
 };
@@ -6838,17 +7520,56 @@ function paramDefaults(site, group) {
 }
 
 // CoinGecko 公共接口（在你的浏览器里直接调，不经过我们自己的服务器，也不需要 key）
-async function cgLookup(query) {
+// 搜索：CoinGecko /search 不带市值，所以拿到候选后再用 /coins/markets 批量取市值排名，
+// 按市值从大到小排——她要的是"市值最大的排最前面"。
+async function cgSearch(query) {
   const q = (query || '').trim();
-  if (!q) throw new Error('先填个币种代号');
+  if (!q) return [];
   const sr = await fetch('https://api.coingecko.com/api/v3/search?query=' + encodeURIComponent(q));
-  if (!sr.ok) throw new Error('搜索失败 HTTP ' + sr.status + (sr.status === 429 ? '（调太频繁了，等一分钟再试）' : ''));
+  if (!sr.ok) throw new Error('搜索失败 HTTP ' + sr.status + (sr.status === 429 ? '（调太频繁，等一分钟）' : ''));
   const sj = await sr.json();
-  const hit = (sj.coins || []).find(c => (c.symbol || '').toLowerCase() === q.toLowerCase()) || (sj.coins || [])[0];
-  if (!hit) throw new Error('CoinGecko 上没找到「' + q + '」，可以手动填');
-  const dr = await fetch('https://api.coingecko.com/api/v3/coins/' + hit.id +
+  const list = (sj.coins || []).slice(0, 12).map(c => ({
+    id: c.id, symbol: (c.symbol || '').toUpperCase(), name: c.name || '',
+    rank: c.market_cap_rank == null ? null : c.market_cap_rank,
+    icon: c.thumb || '',
+  }));
+  // 没排名的排最后；同样没排名的，符号完全匹配的优先
+  const ql = q.toLowerCase();
+  return list.sort((a, b) => {
+    const ra = a.rank == null ? 1e9 : a.rank, rb = b.rank == null ? 1e9 : b.rank;
+    if (ra !== rb) return ra - rb;
+    const ea = a.symbol.toLowerCase() === ql ? 0 : 1, eb = b.symbol.toLowerCase() === ql ? 0 : 1;
+    return ea - eb;
+  });
+}
+
+// CoinMarketCap 必须有 API key，而且不允许浏览器跨域直连，
+// 所以只能走 Supabase Edge Function 代理（cmc-proxy）。没部署就返回 null，界面显示"无数据源"。
+// 返回 { ok, data, reason }——失败原因要能显示出来，否则排查只能靠猜
+async function cmcLookup(symbol) {
+  const s = (symbol || '').trim();
+  if (!s) return { ok:false, reason:'没给币种代号' };
+  const url = SUPABASE_URL + '/functions/v1/cmc-proxy?symbol=' + encodeURIComponent(s);
+  let r;
+  try {
+    r = await fetch(url, { headers: { 'Authorization': 'Bearer ' + SUPABASE_KEY } });
+  } catch (e) {
+    return { ok:false, reason:'连不上代理函数（网络问题，或者函数根本没部署）：' + String(e.message || e) };
+  }
+  if (r.status === 404) return { ok:false, reason:'404 —— 没找到叫 cmc-proxy 的函数。检查函数名是不是正好是 cmc-proxy' };
+  if (r.status === 401 || r.status === 403) return { ok:false, reason:r.status + ' —— 被鉴权挡住了。去函数设置里把 Verify JWT 关掉' };
+  if (!r.ok) return { ok:false, reason:'代理返回 HTTP ' + r.status };
+  let j;
+  try { j = await r.json(); } catch (e) { return { ok:false, reason:'代理返回的不是 JSON' }; }
+  if (j && j.error) return { ok:false, reason:'代理报错：' + j.error };
+  if (!j || !j.symbol) return { ok:false, reason:'CMC 上没查到这个币' };
+  return { ok:true, data:j };
+}
+
+async function cgDetail(id) {
+  const dr = await fetch('https://api.coingecko.com/api/v3/coins/' + id +
     '?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false');
-  if (!dr.ok) throw new Error('取详情失败 HTTP ' + dr.status);
+  if (!dr.ok) throw new Error('取详情失败 HTTP ' + dr.status + (dr.status === 429 ? '（调太频繁，等一分钟）' : ''));
   const d = await dr.json();
   const md = d.market_data || {}, links = d.links || {};
   const dp = d.detail_platforms || {};
@@ -6858,6 +7579,9 @@ async function cgLookup(query) {
     decimals: dp[k].decimal_place == null ? '' : String(dp[k].decimal_place),
     explorer: (links.blockchain_site || []).filter(Boolean)[0] || '',
   }));
+  // 使用精度 = 多条链里最小的那个 decimals
+  const decs = chains.map(c => parseInt(c.decimals, 10)).filter(n => !isNaN(n));
+  const minDecimals = decs.length ? String(Math.min.apply(null, decs)) : '';
   const fmt = n => (n == null ? '' : Number(n).toLocaleString('en-US'));
   return {
     id: d.id,
@@ -6871,11 +7595,102 @@ async function cgLookup(query) {
       icon: (d.image || {}).large || '',
       price: (md.current_price && md.current_price.usd != null) ? String(md.current_price.usd) : '',
       mcapRank: d.market_cap_rank == null ? '' : '#' + d.market_cap_rank,
+      minDecimals,
       supply: fmt(md.circulating_supply) + (md.total_supply ? ' / ' + fmt(md.total_supply) : ''),
       desc: ((d.description || {}).en || '').split('\n')[0].replace(/<[^>]+>/g, '').slice(0, 400),
     },
     chains,
   };
+}
+
+async function cgLookup(query) {
+  const q = (query || '').trim();
+  if (!q) throw new Error('先填个币种代号');
+  const list = await cgSearch(q);
+  const hit = list.find(c => c.symbol.toLowerCase() === q.toLowerCase()) || list[0];
+  if (!hit) throw new Error('CoinGecko 上没找到「' + q + '」，可以手动填');
+  return cgDetail(hit.id);
+}
+
+// 币种搜索框：输入 → 候选按市值从大到小 → 选中后回调
+function CoinSearchBox({ onPick, inp }) {
+  const [q, setQ] = useState('');
+  const [list, setList] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const s = q.trim();
+      if (s.length < 2) { setList([]); setErr(''); return; }
+      setBusy(true); setErr('');
+      try { setList(await cgSearch(s)); setOpen(true); }
+      catch (e) { setErr(String(e.message || e)); setList([]); }
+      setBusy(false);
+    }, 350);   // 防抖，CoinGecko 有限流
+    return () => clearTimeout(t);
+  }, [q]);
+
+  return (
+    <div style={{position:'relative'}}>
+      <input value={q} onChange={e=>setQ(e.target.value)} onFocus={()=>list.length&&setOpen(true)}
+        placeholder="搜币种，输入 2 个字以上（按市值从大到小排）"
+        style={{...inp, padding:'7px 10px', fontSize:13}}/>
+      {busy && <div style={{position:'absolute', right:10, top:8, fontSize:11, color:'#6B6B6B'}}>搜索中…</div>}
+      {err && <div style={{fontSize:11, color:'#2D2D2D', background:'#F7C8D4', border:'2px solid #2D2D2D', borderRadius:10, padding:'4px 8px', marginTop:4}}>{err}</div>}
+      {open && list.length > 0 && (
+        <div style={{position:'absolute', zIndex:30, left:0, right:0, top:'100%', marginTop:4, background:'white',
+          border:'3px solid #2D2D2D', borderRadius:16, boxShadow:'4px 4px 0 #2D2D2D', maxHeight:300, overflowY:'auto'}}>
+          {list.map(c => (
+            <div key={c.id} onClick={()=>{ setOpen(false); setQ(c.symbol); onPick(c); }}
+              style={{display:'flex', alignItems:'center', gap:8, padding:'7px 11px', cursor:'pointer', borderBottom:'2px solid #F5F0E6'}}
+              onMouseEnter={e=>e.currentTarget.style.background='#FDE68A'}
+              onMouseLeave={e=>e.currentTarget.style.background='white'}>
+              <span style={{fontWeight:700, fontSize:13, color:'#2D2D2D', minWidth:70}}>{c.symbol}</span>
+              <span style={{fontSize:12, color:'#2D2D2D', flex:1}}>{c.name}</span>
+              <span style={{fontSize:11, color:'#2D2D2D', background:'#A8E6CF', border:'2px solid #2D2D2D',
+                borderRadius:99, padding:'0 7px', fontWeight:700}}>{c.rank == null ? '无排名' : '#' + c.rank}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 两个数据源并排对比；没拿到就明说"无数据源"
+function SourceCompare({ cg, cmc, cmcTried, cmcErr }) {
+  const box = (title, ok, rows, note) => (
+    <div style={{flex:1, minWidth:250, border:'2px solid #2D2D2D', borderRadius:14, overflow:'hidden'}}>
+      <div style={{background: ok ? '#A8E6CF' : (cmcTried ? '#F7C8D4' : '#F5F0E6'), borderBottom:'2px solid #2D2D2D', padding:'4px 10px',
+        fontSize:12, fontWeight:700, color:'#2D2D2D'}}>{title}{ok ? '' : (cmcTried ? ' · 无数据源' : ' · 待选币种')}</div>
+      <div style={{padding:'6px 10px', background:'white'}}>
+        {ok ? rows.map(([k,v]) => (
+          <div key={k} style={{display:'flex', gap:8, fontSize:11, padding:'2px 0'}}>
+            <span style={{color:'#6B6B6B', minWidth:72}}>{k}</span>
+            <span style={{color:'#2D2D2D', wordBreak:'break-all'}}>{v || '—'}</span>
+          </div>
+        )) : <div style={{fontSize:11, color:'#2D2D2D', lineHeight:1.7}}>{note}</div>}
+      </div>
+    </div>
+  );
+  return (
+    <div style={{display:'flex', gap:10, flexWrap:'wrap', marginBottom:10}}>
+      {box('CoinGecko', !!cg, cg ? [
+        ['名称', cg.coin.symbol], ['全称', cg.coin.name], ['价格', cg.coin.price ? '$' + cg.coin.price : ''],
+        ['市值排名', cg.coin.mcapRank], ['链上精度', cg.coin.minDecimals], ['链数量', String((cg.chains||[]).length)],
+      ] : [], '还没选币种')}
+      {box('CoinMarketCap', !!cmc, cmc ? [
+        ['名称', cmc.symbol], ['全称', cmc.name], ['价格', cmc.price ? '$' + cmc.price : ''],
+        ['市值排名', cmc.rank ? '#' + cmc.rank : ''], ['链上精度', cmc.decimals],
+        ['链数量', String((cmc.platforms||[]).length)],
+      ] : [],
+        cmcTried
+          ? (cmcErr || 'CMC 没返回数据') + '｜CMC 走的是 Supabase 的 cmc-proxy 函数，没配好这里就没数据，不影响用 CoinGecko 填表。'
+          : '还没选币种')}
+    </div>
+  );
 }
 
 function CoinField({ f, val, onChange, inp, auto }) {
@@ -6886,7 +7701,11 @@ function CoinField({ f, val, onChange, inp, auto }) {
         <span style={{color:'#2D2D2D', fontWeight: f.req ? 600 : 400}}>{f.label}</span>
         {f.from ? <span style={auto}>自动</span> : null}
       </div>
-      {f.type === 'bool' ? (
+      {f.type === 'attr' ? (
+        <select value={val || ''} onChange={e=>onChange(e.target.value)} style={{...inp, background:'white', color:'#2D2D2D'}}>
+          <option value="">（未选）</option><option value="数币">数币</option><option value="法币">法币</option>
+        </select>
+      ) : f.type === 'bool' ? (
         <select value={val || ''} onChange={e=>onChange(e.target.value)} style={{...inp, background:'white', color:'#2D2D2D'}}>
           <option value="">（未选）</option>
           <option value="是">是（开）</option>
@@ -6907,6 +7726,11 @@ function ParamSheetView({ records, onUpdate, addToast, navSite, navGroup }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
   const [sheet, setSheet] = useState(null);     // { coin:{}, chains:[], pairs:[] }
+  const [cgData, setCgData] = useState(null);   // 选中币种后两个数据源的原始数据
+  const [cmcData, setCmcData] = useState(null);
+  const [srcTried, setSrcTried] = useState(false);
+  const [cmcErr, setCmcErr] = useState('');
+  const [picking, setPicking] = useState(false);
 
   const rec = live.find(r => r.id === recId);
   const site = navSite || (rec ? rec.site : 'Global');
@@ -6933,6 +7757,7 @@ function ParamSheetView({ records, onUpdate, addToast, navSite, navGroup }) {
       })),
       pairs: (rec.quoteCurrencies || []).map(q => ({ pair: (rec.tokenSymbol || '') + '/' + q })),
     });
+    setCgData(null); setCmcData(null); setSrcTried(false); setCmcErr('');
   }, [recId, rec && rec.id]);
 
   const pull = async () => {
@@ -6965,6 +7790,34 @@ function ParamSheetView({ records, onUpdate, addToast, navSite, navGroup }) {
     setLoading(false);
   };
 
+  // 从搜索结果里选一个币：两个数据源一起拉，CoinGecko 的结果直接填进表里
+  const pickCoin = async (hit) => {
+    setPicking(true); setSrcTried(true); setErr('');
+    setCmcData(null);
+    try {
+      const d = await cgDetail(hit.id);
+      setCgData(d);
+      setSheet(p => {
+        const base = p || { coin:{}, chains:[], pairs:[] };
+        const auto = {};
+        paramSpec(site, 'coin').forEach(f => {
+          if (f.from && d.coin[f.from] != null && d.coin[f.from] !== '') auto[f.key] = d.coin[f.from];
+        });
+        // 这次是"换了个币"，自动字段以新数据为准，人手填的保留
+        return { ...base, coin: { ...base.coin, ...auto }, cgId: d.id, query: hit.symbol };
+      });
+      setQuery(hit.symbol);
+      addToast && addToast('✅ 已带入 ' + hit.symbol + ' 的 CoinGecko 数据');
+    } catch (e) { setErr(String(e.message || e)); }
+    // CMC 是可选的，查不到就显示"无数据源"，不影响上面
+    try {
+      const m = await cmcLookup(hit.symbol);
+      setCmcData(m.ok ? m.data : null);
+      setCmcErr(m.ok ? '' : m.reason);
+    } catch (e) { setCmcData(null); setCmcErr(String(e.message || e)); }
+    setPicking(false);
+  };
+
   const setCoin = (k, v) => setSheet(p => ({ ...p, coin: { ...p.coin, [k]: v } }));
   const setRow = (grp, i, k, v) => setSheet(p => ({ ...p, [grp]: p[grp].map((r, j) => j === i ? { ...r, [k]: v } : r) }));
   const addRow = (grp) => setSheet(p => ({ ...p, [grp]: [...(p[grp] || []), {}] }));
@@ -6981,9 +7834,16 @@ function ParamSheetView({ records, onUpdate, addToast, navSite, navGroup }) {
     if (!sheet) return '';
     const L = [];
     if (group === 'coin') {
-      paramSpec(site, 'coin').filter(f=>!f.aux).forEach(f => L.push(f.label + '\t' + (sheet.coin[f.key] || '')));
+      // 横版：第一行表头，第二行值，贴进 Excel 就是一行记录
+      const main = paramSpec(site, 'coin').filter(f=>!f.aux);
+      L.push(main.map(f => f.label).join('\t'));
+      L.push(main.map(f => (sheet.coin[f.key] == null ? '' : String(sheet.coin[f.key]))).join('\t'));
       const auxF = paramSpec(site, 'coin').filter(f=>f.aux);
-      if (auxF.length) { L.push(''); L.push('【参考信息，后台表单里没有】'); auxF.forEach(f => L.push(f.label + '\t' + (sheet.coin[f.key] || ''))); }
+      if (auxF.length) {
+        L.push(''); L.push('【参考信息，后台表单里没有】');
+        L.push(auxF.map(f => f.label).join('\t'));
+        L.push(auxF.map(f => (sheet.coin[f.key] == null ? '' : String(sheet.coin[f.key]))).join('\t'));
+      }
     } else {
       const key = group === 'chain' ? 'chains' : 'pairs';
       const F = paramSpec(site, group);
@@ -6998,6 +7858,64 @@ function ParamSheetView({ records, onUpdate, addToast, navSite, navGroup }) {
   const btn  = (bg) => ({ background:bg, color:'#2D2D2D', border:'3px solid #2D2D2D', borderRadius:50, padding:'4px 14px', fontSize:12, fontWeight:700, cursor:'pointer', boxShadow:'3px 3px 0 #2D2D2D' });
   const presetBadge = { fontSize:10, fontWeight:700, color:'#2D2D2D', background:'#FFCBA4', border:'2px solid #2D2D2D', borderRadius:50, padding:'0 6px', marginLeft:4 };
   const auto = { fontSize:10, fontWeight:700, color:'#2D2D2D', background:'#A8E6CF', border:'2px solid #2D2D2D', borderRadius:50, padding:'0 6px', marginLeft:5 };
+
+  // 币种参数只有一行，但也排成横表——她要的是能直接贴进 Excel 的样子
+  const coinTable = (fields, title, tint, note) => {
+    if (!fields.length) return null;
+    const th = { border:'2px solid #2D2D2D', background:'#F5F0E6', padding:'4px 8px', fontSize:11,
+                 whiteSpace:'nowrap', textAlign:'left', color:'#2D2D2D', position:'sticky', top:0 };
+    const td = { border:'2px solid #E8E0D0', padding:2, verticalAlign:'top' };
+    const cellInp = { ...inp, borderRadius:8, border:'none', padding:'3px 6px', minWidth:120 };
+    const coin = (sheet && sheet.coin) || {};
+    return (
+      <div style={{border:'3px solid #2D2D2D', borderRadius:20, boxShadow:'4px 4px 0 #2D2D2D', overflow:'hidden', marginBottom:12}}>
+        <div style={{background:tint, borderBottom:'3px solid #2D2D2D', padding:'6px 14px', display:'flex', alignItems:'center', gap:8, flexWrap:'wrap'}}>
+          <span style={{fontFamily:"'Fredoka One','ZCOOL XiaoWei',cursive", fontSize:15, color:'#2D2D2D'}}>{title}</span>
+          <span style={{fontSize:11, color:'#2D2D2D'}}>{fields.length} 个字段</span>
+          <div style={{flex:1}}/>
+          <span style={{fontSize:11, color:'#2D2D2D'}}>{note}</span>
+        </div>
+        <div style={{background:'white', padding:'8px 10px', overflowX:'auto'}}>
+          <table style={{borderCollapse:'collapse', fontSize:12}}>
+            <thead>
+              <tr>
+                {fields.map(f => (
+                  <th key={f.key} style={th} title={f.hint || ''}>
+                    {f.req ? <span style={{color:'#D9534F', fontWeight:700, marginRight:2}}>*</span> : null}
+                    <span style={{fontWeight: f.req ? 700 : 500}}>{f.label}</span>
+                    {f.from ? <span style={auto}>自动</span> : null}
+                    {f.hint ? <span style={{marginLeft:3, color:'#6B6B6B'}} title={f.hint}>ⓘ</span> : null}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                {fields.map(f => (
+                  <td key={f.key} style={td}>
+                    {f.type === 'attr' ? (
+                      <select value={coin[f.key] || ''} onChange={e=>setCoin(f.key, e.target.value)} style={{...cellInp, background:'white', color:'#2D2D2D'}}>
+                        <option value="">（未选）</option><option value="数币">数币</option><option value="法币">法币</option>
+                      </select>
+                    ) : f.type === 'bool' ? (
+                      <select value={coin[f.key] || ''} onChange={e=>setCoin(f.key, e.target.value)} style={{...cellInp, background:'white', color:'#2D2D2D'}}>
+                        <option value="">（未选）</option><option value="是">是</option><option value="否">否</option>
+                      </select>
+                    ) : (
+                      <input value={coin[f.key] || ''} onChange={e=>setCoin(f.key, e.target.value)} title={f.hint || ''} style={cellInp}/>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style={{background:'#F5F0E6', borderTop:'2px solid #2D2D2D', padding:'5px 12px', fontSize:11, color:'#2D2D2D'}}>
+          鼠标停在表头上看这一列怎么填。红星＝后台必填，<span style={auto}>自动</span>＝搜索币种时带进来的。
+        </div>
+      </div>
+    );
+  };
 
   const rowsBlock = (grp, specGrp, title, tint) => {
     const fields = paramSpec(site, specGrp);
@@ -7103,7 +8021,7 @@ function ParamSheetView({ records, onUpdate, addToast, navSite, navGroup }) {
               setSheet(p => ({ ...p, chains: (p.chains || []).map(applyChainPreset) }));
               addToast && addToast('✅ 同链固定值已补齐（已经填了的没动）');
             }} style={btn('#D4A5E8')}>🔁 按链补齐</button>}
-            <button className="btn" onClick={()=>{navigator.clipboard.writeText(toTSV()).then(()=>addToast&&addToast(group==='coin' ? '✅ 已复制，可直接贴进表格' : '✅ 已复制：第一行是表头，往下一行一条，直接贴进 Excel'));}} style={btn('#FDE68A')}>📋 复制{group==='coin' ? '币种参数' : group==='chain' ? '币链参数（整张表）' : '币对参数（整张表）'}</button>
+            <button className="btn" onClick={()=>{navigator.clipboard.writeText(toTSV()).then(()=>addToast&&addToast('✅ 已复制：第一行是表头，下面是数据，直接贴进 Excel'));}} style={btn('#FDE68A')}>📋 复制{group==='coin' ? '币种参数' : group==='chain' ? '币链参数（整张表）' : '币对参数（整张表）'}</button>
             <button className="btn" onClick={save} disabled={!rec} style={btn('#A8E6CF')}>保存到记录</button>
           </div>
           {err && <div style={{marginTop:8, fontSize:12, color:'#2D2D2D', background:'#F7C8D4', border:'2px solid #2D2D2D', borderRadius:14, padding:'7px 10px'}}>
@@ -7119,30 +8037,23 @@ function ParamSheetView({ records, onUpdate, addToast, navSite, navGroup }) {
         </div> : (
           <>
             {group === 'coin' && (
-            <div style={{border:'3px solid #2D2D2D', borderRadius:20, boxShadow:'4px 4px 0 #2D2D2D', overflow:'hidden', marginBottom:12}}>
-              <div style={{background:'#7ECDC0', borderBottom:'3px solid #2D2D2D', padding:'6px 14px',
-                fontFamily:"'Fredoka One','ZCOOL XiaoWei',cursive", fontSize:15, color:'#2D2D2D'}}>币种参数</div>
-              <div style={{background:'white', padding:'10px 12px'}}>
-                <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))', gap:8}}>
-                  {paramSpec(site, 'coin').filter(f=>!f.aux).map(f => (
-                    <CoinField key={f.key} f={f} val={(sheet.coin || {})[f.key] || ''} onChange={v=>setCoin(f.key, v)} inp={inp} auto={auto}/>
-                  ))}
+              <div style={{...card, padding:'12px 14px'}}>
+                <div style={{fontSize:12, fontWeight:700, color:'#2D2D2D', marginBottom:5}}>
+                  搜索币种{picking ? ' · 取数据中…' : ''}
                 </div>
-                {paramSpec(site, 'coin').some(f=>f.aux) && (
-                  <div style={{marginTop:12, borderTop:'2px dashed #2D2D2D', paddingTop:10}}>
-                    <div style={{fontSize:12, fontWeight:700, color:'#2D2D2D', marginBottom:6}}>
-                      参考信息<span style={{fontWeight:400, color:'#6B6B6B'}}>（后台表单里没有，公告 / 合规 / 风控要用）</span>
-                    </div>
-                    <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))', gap:8}}>
-                      {paramSpec(site, 'coin').filter(f=>f.aux).map(f => (
-                        <CoinField key={f.key} f={f} val={(sheet.coin || {})[f.key] || ''} onChange={v=>setCoin(f.key, v)} inp={inp} auto={auto}/>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <CoinSearchBox onPick={pickCoin} inp={inp}/>
+                <div style={{fontSize:11, color:'#6B6B6B', margin:'6px 0 8px'}}>
+                  候选按市值从大到小排，右边的 #数字是市值排名。选中之后下面的表会自动填上能查到的字段。
+                </div>
+                <SourceCompare cg={cgData} cmc={cmcData} cmcTried={srcTried} cmcErr={cmcErr}/>
               </div>
-            </div>
             )}
+
+            {group === 'coin' && coinTable(paramSpec(site, 'coin').filter(f=>!f.aux), '币种参数', '#7ECDC0',
+              '一行就是一个币种，列的顺序＝后台表单顺序，左右滚动看全部')}
+            {group === 'coin' && paramSpec(site, 'coin').some(f=>f.aux) &&
+              coinTable(paramSpec(site, 'coin').filter(f=>f.aux), '参考信息', '#FFCBA4',
+                '后台表单里没有，公告 / 合规 / 风控要用；复制的时候单独一段')}
             {group === 'chain' && rowsBlock('chains', 'chain', '币链参数', '#D4A5E8')}
             {group === 'pair'  && rowsBlock('pairs',  'pair',  '币对参数', '#FFCBA4')}
           </>
@@ -8062,6 +8973,8 @@ function App() {
           ) : parseParamPage(sidebarPage) ? (
             <ParamSheetView records={records} onUpdate={handleUpdate} addToast={addToast}
               navSite={parseParamPage(sidebarPage).site} navGroup={parseParamPage(sidebarPage).group}/>
+          ) : sidebarPage==='flow_finder' ? (
+            <FlowFinderView/>
           ) : sidebarPage==='ann_templates' ? (
             <AnnTemplateView addToast={addToast}/>
           ) : sidebarPage==='task_board' ? (
